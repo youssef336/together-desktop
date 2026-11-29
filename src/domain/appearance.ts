@@ -22,7 +22,7 @@ export const HAIR_STYLES = [
 export const HAIR_LENGTHS = ['short', 'medium', 'long'] as const;
 export const BODY_SHAPES = ['slim', 'regular', 'broad'] as const;
 export const HEIGHTS = ['short', 'medium', 'tall'] as const;
-export const TOPS = ['tee', 'hoodie', 'sweater', 'shirt', 'dress', 'tank'] as const;
+export const TOPS = ['tee', 'hoodie', 'sweater', 'shirt', 'dress', 'tank', 'puffer', 'coat', 'jacket', 'hawaiian'] as const;
 export const BOTTOMS = ['pants', 'shorts', 'skirt', 'none'] as const;
 export const SHOES = ['sneakers', 'boots', 'slippers', 'none'] as const;
 export const HATS = ['none', 'beanie', 'cap', 'bow', 'flower', 'crown'] as const;
@@ -73,9 +73,25 @@ export interface Appearance {
   jewelry: Jewelry;
   jewelryColor: string;
   detail: Detail;
-  /** Scarf colour; only the seasonal wardrobe sets it (domain/wardrobe.ts). Missing = no scarf. */
+  // ── Seasonal extras: only the seasonal wardrobe sets these (domain/wardrobe.ts). ──
+  /** Scarf colour. Missing = no scarf. */
   scarf?: string;
+  /** What shows under an open jacket / coat. */
+  innerColor?: string;
+  /** Print on the top (and a dress's skirt). */
+  topPattern?: TopPattern;
+  /** Seasonal headwear, drawn instead of `hat`. */
+  seasonHat?: SeasonHat;
+  /** Mittens colour (covers the hands). */
+  mittens?: string;
+  /** Tights colour (covers bare legs). */
+  legwear?: string;
 }
+
+export const TOP_PATTERNS = ['floral', 'dots', 'hawaii', 'belt'] as const;
+export type TopPattern = (typeof TOP_PATTERNS)[number];
+export const SEASON_HATS = ['pompom', 'earmuffs', 'flowers', 'straw', 'sunhat', 'beret'] as const;
+export type SeasonHat = (typeof SEASON_HATS)[number];
 
 /** Curated swatches. The editor also offers a free colour picker, so these are shortcuts, not limits. */
 export const SKIN_TONES = ['#ffe0c7', '#f5c9a6', '#e8b088', '#c98d62', '#a66a43', '#7a4a2c', '#553222'];

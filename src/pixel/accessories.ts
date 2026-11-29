@@ -88,3 +88,61 @@ export function drawScarfCollar(buf: PixelBuffer, a: Appearance, l: Layout): voi
   buf.px(l.torsoL + 2, l.ty, shade(c, 0.35));
   buf.px(l.torsoR - 2, l.ty, shade(c, 0.35));
 }
+
+/** Seasonal headwear (domain/wardrobe.ts), drawn instead of `hat`. Uses `hatColor`. */
+export function drawSeasonHat(buf: PixelBuffer, a: Appearance, l: Layout): void {
+  const c = a.hatColor;
+  const y = l.hy;
+  switch (a.seasonHat) {
+    case 'pompom':
+      buf.span(9, 18, y - 2, c);
+      buf.span(8, 19, y - 1, c);
+      buf.span(7, 20, y, '#fbf6ee');
+      buf.span(7, 20, y + 1, shade('#fbf6ee', -0.12));
+      buf.span(11, 16, y - 1, shade(c, 0.25)); // stripe
+      buf.span(12, 15, y - 4, '#fbf6ee');
+      buf.span(12, 15, y - 3, '#fbf6ee');
+      buf.span(13, 14, y - 5, '#fbf6ee');
+      break;
+    case 'earmuffs':
+      buf.span(9, 18, y - 2, shade(c, -0.25));
+      buf.px(8, y - 1, shade(c, -0.25));
+      buf.px(19, y - 1, shade(c, -0.25));
+      for (const x0 of [5, 20]) {
+        buf.rect(x0, y + 3, 3, 4, c);
+        buf.px(x0 + 1, y + 4, shade(c, 0.35));
+      }
+      break;
+    case 'flowers': {
+      const cols = ['#e8707f', '#f2c94c', '#f6f1e9', '#9fd0d8'];
+      for (let x = 8; x <= 19; x++) buf.px(x, y - 1, x % 2 === 0 ? cols[(x / 2) % 4]! : '#6d8a6f');
+      for (const x of [9, 13, 17]) buf.px(x, y - 2, cols[x % 4]!);
+      break;
+    }
+    case 'straw':
+      buf.span(9, 18, y - 3, c);
+      buf.span(9, 18, y - 2, c);
+      buf.span(9, 18, y - 1, '#d94a3a'); // band
+      buf.span(6, 21, y, shade(c, -0.1));
+      buf.px(5, y + 1, shade(c, -0.2));
+      buf.px(22, y + 1, shade(c, -0.2));
+      break;
+    case 'sunhat':
+      buf.span(10, 17, y - 3, c);
+      buf.span(9, 18, y - 2, c);
+      buf.span(9, 18, y - 1, '#e8707f'); // ribbon
+      buf.span(4, 23, y, c);
+      buf.span(3, 24, y + 1, shade(c, -0.15));
+      buf.px(19, y - 2, '#e8707f');
+      buf.px(20, y - 2, '#f4a8c0');
+      break;
+    case 'beret':
+      buf.span(10, 19, y - 2, c);
+      buf.span(8, 20, y - 1, c);
+      buf.span(8, 19, y, shade(c, -0.2));
+      buf.px(14, y - 3, shade(c, -0.2));
+      break;
+    default:
+      break;
+  }
+}

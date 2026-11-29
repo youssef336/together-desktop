@@ -35,26 +35,53 @@ describe('seasons', () => {
 });
 
 describe('seasonal clothes', () => {
-  it('dresses warmly in winter, with a scarf and boots', () => {
+  it('gives a whole new outfit in winter: puffer, beanie, scarf, mittens, boots', () => {
     const a = dressFor({ ...BASE_APPEARANCE, top: 'tee', bottom: 'shorts', glasses: 'sun' }, 'winter');
-    expect(a.top).toBe('sweater');
+    expect(a.top).toBe('puffer');
+    expect(a.topColor).not.toBe(BASE_APPEARANCE.topColor);
     expect(a.bottom).toBe('pants');
     expect(a.shoes).toBe('boots');
+    expect(a.seasonHat).toBe('pompom');
     expect(a.scarf).toBeTruthy();
+    expect(a.mittens).toBeTruthy();
     expect(a.glasses).toBe('none');
   });
 
-  it('keeps a dress a dress', () => {
-    expect(dressFor({ ...BASE_APPEARANCE, top: 'dress', bottom: 'none' }, 'winter').top).toBe('dress');
-    expect(dressFor({ ...BASE_APPEARANCE, top: 'dress', bottom: 'none' }, 'summer').top).toBe('dress');
+  it('puts a coat over a dress in winter and keeps the dress colour showing under it', () => {
+    const a = dressFor({ ...BASE_APPEARANCE, top: 'dress', topColor: '#e8707f', bottom: 'none' }, 'winter');
+    expect(a.top).toBe('coat');
+    expect(a.bottom).toBe('skirt');
+    expect(a.bottomColor).toBe('#e8707f');
+    expect(a.seasonHat).toBe('earmuffs');
+    expect(a.legwear).toBeTruthy();
   });
 
-  it('goes light in summer', () => {
+  it('dresses each style differently in every season', () => {
+    for (const season of ['winter', 'spring', 'summer', 'autumn'] as const) {
+      const pants = dressFor({ ...BASE_APPEARANCE, top: 'hoodie', bottom: 'pants' }, season);
+      const dress = dressFor({ ...BASE_APPEARANCE, top: 'dress', bottom: 'none' }, season);
+      expect(pants.topColor).not.toBe(dress.topColor);
+    }
+  });
+
+  it('goes light in summer: Hawaiian shirt, shorts, straw hat, sunglasses', () => {
     const a = dressFor({ ...BASE_APPEARANCE, top: 'hoodie', bottom: 'pants' }, 'summer');
-    expect(a.top).toBe('tee');
+    expect(a.top).toBe('hawaiian');
     expect(a.bottom).toBe('shorts');
+    expect(a.seasonHat).toBe('straw');
     expect(a.glasses).toBe('sun');
     expect(a.scarf).toBeUndefined();
+    expect(a.mittens).toBeUndefined();
+  });
+
+  it('keeps real glasses, hair and face', () => {
+    const own = { ...BASE_APPEARANCE, glasses: 'round' as const, hairStyle: 'curly' as const };
+    for (const season of ['winter', 'summer'] as const) {
+      const a = dressFor(own, season);
+      expect(a.glasses).toBe('round');
+      expect(a.hairStyle).toBe('curly');
+      expect(a.skin).toBe(own.skin);
+    }
   });
 
   it('never changes their own look, and returns the same object per season (sprite cache)', () => {
