@@ -2,13 +2,15 @@ import type { DialogueCategory } from '../domain/models';
 import { L } from '../domain/speech';
 import type { ActivityId } from '../domain/personality';
 import type { Actor } from './actor';
-import type { Throwable } from '../pixel/effects';
+import type { Tossable } from '../pixel/effects';
 import type { ClipId } from './clips';
 
 export type EffectKind =
   | 'heart' | 'hearts' | 'steam' | 'zzz' | 'note' | 'sparkle' | 'gift' | 'sweat' | 'cloud' | 'star'
   // Fights (engine/fight.ts)
-  | 'pow' | 'anger' | 'dust' | 'feathers' | 'splat' | 'cream' | 'storm' | 'heartbreak' | 'dizzy' | 'rose' | 'love';
+  | 'pow' | 'anger' | 'dust' | 'feathers' | 'splat' | 'cream' | 'storm' | 'heartbreak' | 'dizzy' | 'rose' | 'love'
+  // Seasons (engine/seasonal.ts, world/seasons.ts)
+  | 'snowpoof' | 'swirl';
 
 export interface Point {
   x: number;
@@ -17,7 +19,7 @@ export interface Point {
 
 /** How a thrown thing ends: bursts on the target, falls at its feet, or flies past and lands behind. */
 export interface Toss {
-  item: Throwable;
+  item: Tossable;
   from: Point;
   to: Point;
   seconds: number;
@@ -65,6 +67,8 @@ export interface Stage {
   slowmo?(scale: number, seconds: number): void;
   /** Optional: health bars, round banners, K.O. (fights). */
   hud?(e: HudEvent): void;
+  /** Optional (autumn): someone landed in the leaf pile at x — leaves fly up. */
+  leafBurst?(x: number): void;
 }
 
 export interface Ctx {
@@ -82,7 +86,7 @@ export interface Step {
   update(ctx: Ctx, dt: number): boolean;
 }
 
-export type MomentId = 'wave-at' | 'gift' | 'glance' | 'comfort' | 'fight';
+export type MomentId = 'wave-at' | 'gift' | 'glance' | 'comfort' | 'fight' | 'snowball-fight' | 'leaf-jump';
 
 /** The partner's comfort lands: mood goes up. */
 export const cheerUp = (): Step => ({

@@ -20,6 +20,13 @@ import { ScreenFx } from './screen-fx';
 import { Renderer } from './renderer';
 import { SceneLayer } from './scene-layer';
 import type { Placed } from '../scenes/scenes';
+import type { Appearance } from '../domain/appearance';
+import type { Season } from '../domain/season';
+import { seasonalLook } from '../domain/wardrobe';
+import { SEASONAL_MOMENTS } from '../engine/seasonal';
+import { Seasons } from './seasons';
+import { SnowToys } from './snow-toys';
+import { Weather } from './weather';
 
 /**
  * The desktop world: owns the actors, the activity runner, the scheduler and the clock.
@@ -40,6 +47,13 @@ export class World implements Stage {
   private timeScale = 1;
   private slowLeft = 0;
   readonly scene = new SceneLayer();
+  /** Snow, leaves, petals… and the cover they leave on the floor of the screen. */
+  readonly weather = new Weather();
+  /** Season, clothes, seasonal remarks and moments. */
+  readonly seasons: Seasons = new Seasons(this);
+  /** Snowballs and snowmen. */
+  readonly toys: SnowToys = new SnowToys(this);
+  private snowHinted = false;
   /** Opt-in pranks: grabbing the mouse, closing a tab (see world/mischief.ts). */
   readonly mischief: Mischief = new Mischief(this);
   readonly renderer: Renderer;
@@ -125,6 +139,22 @@ export class World implements Stage {
   hud(e: HudEvent): void {
     this.fightHud.on(e, this.actors);
   }
+  leafBurst(x: number): void {
+    this.weather.burstLeaves(x, this.rnd);
+  }
+
+  // ── Seasons ────────────────────────────────────────────────────────────
+  get season(): Season {
+    return this.seasons.season;
+  }
+  /** What a character looks like right now (their own look in this season's clothes). */
+  lookOf(actor: Actor): Appearance {
+    return seasonalLook(actor.character.appearance, actor.wearing ?? null);
+  }
+  configureWeather(): void {
+    const level = this.settings.season?.weather ?? 'full';
+    this.weather.configure(this.season, this.settings.lowPerformance && level === 'full' ? 'light' : level, this.renderer.view, this.scale);
+  }
 
   /** A fight that was cut short (drag, game, another activity) must not leave the screen red or grey. */
   private settleFightFx(): void {
@@ -196,6 +226,9 @@ export class World implements Stage {
       });
     }
     this.clampAll();
+    this.seasons.sync(settings.season);
+    this.seasons.dressNew(this.actors);
+    this.configureWeather();
     if (this.couple) this.scheduler.plan({ couple: this.couple, now: this.time });
     this.syncCursorFeed();
     // The world window starts hidden; show it once there is someone to show.
@@ -223,6 +256,10 @@ export class World implements Stage {
         const fresh = await store.getSettings();
         this.settings = { ...fresh, ...patch };
         setSpeechLang(this.settings.speech);
+        if (patch.season || patch.lowPerformance !== undefined) {
+          this.seasons.sync(this.settings.season);
+          this.configureWeather();
+        }
         await store.saveSettings(this.settings);
         await send(EVENTS.dataChanged, { from: 'world' });
         this.publishStatus();
@@ -266,7 +303,8 @@ export class World implements Stage {
   // ── Activities ─────────────────────────────────────────────────────────
   startActivity(id: ActivityId | string, initiatorId?: string, source: 'user' | 'auto' = 'user'): boolean {
     if (this.actors.length < 2) return false;
-    const def: ActivityDef | undefined = (ACTIVITIES as Record<string, ActivityDef>)[id] ?? MOMENTS.find((m) => m.id === id);
+    const def: ActivityDef | undefined =
+      (ACTIVITIES as Record<string, ActivityDef>)[id] ?? MOMENTS.find((m) => m.id === id) ?? SEASONAL_MOMENTS.find((m) => m.id === id);
     if (!def) return false;
     this.mischief.abort();
     if (this.actors.some((a) => a.mode === 'dragged')) return false;
@@ -359,6 +397,8 @@ export class World implements Stage {
       this.screenFx.active ||
       this.fightHud.active ||
       this.mischief.active ||
+      this.seasons.active ||
+      this.toys.active ||
       (this.runner !== null && this.runner.stepName.startsWith('walk'))
     );
   }
@@ -368,6 +408,8 @@ export class World implements Stage {
     if (this.game) return low ? 1 / 30 : 1 / 60;
     if (this.paused) return 1;
     if (this.busy()) return low ? 1 / 15 : 1 / 30;
+    // Falling snow and leaves: smooth enough at 15 fps, and cheap.
+    if (this.weather.active) return low ? 1 / 10 : 1 / 15;
     const sceneTick = this.scene.active && this.scene.animated ? (low ? 0.25 : 0.125) : 0.5;
     const next = Math.min(...this.actors.map((a) => a.animator.nextChangeIn()), 0.5, sceneTick);
     return Math.max(low ? 1 / 6 : 1 / 12, next);
@@ -403,6 +445,21 @@ export class World implements Stage {
     }
     this.updateMoods(dt);
     this.mischief.update(dt);
+    if (this.seasons.update(dt)) this.renderer.dirty = true;
+    if (this.weather.level !== 'off' || this.weather.season !== this.season) {
+      if (this.weather.season !== this.season) this.configureWeather();
+      if (this.weather.update(real, this.rnd)) this.renderer.dirty = true;
+      // Feet leave a path through the snow and scatter the leaves.
+      for (const a of this.actors) if (!a.arrived && a.mode !== 'dragged') this.weather.trample(a.x, dt);
+    }
+    if (this.toys.any || this.season === 'winter') {
+      if (this.toys.update(dt)) this.renderer.dirty = true;
+    }
+    if (!this.snowHinted && this.weather.bigSnow && !this.runner) {
+      this.snowHinted = true;
+      this.seasons.snowHint();
+    }
+    if (!this.weather.bigSnow) this.snowHinted = false;
     if (this.scene.tick(this.time)) this.renderer.dirty = true;
     if (this.scene.active) {
       // After sitting on the sofa or napping on the bed, hop back down to the floor.

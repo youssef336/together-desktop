@@ -1,6 +1,10 @@
 import type { ActivityId } from '../domain/personality';
 import { isNaughty, type MischiefPace, type MischiefPrefs, mischiefOf, PACE_LABEL } from '../domain/mischief';
 import { SPEECH_LABEL, SPEECH_LANGS } from '../domain/speech';
+import {
+  CYCLE_CHOICES, cycleLabel, fixSeason, SEASON_LABEL, SEASONS, type SeasonPrefs, seasonPrefsOf, startCycle, WEATHER_LABEL, WEATHER_LEVELS,
+} from '../domain/season';
+import { LEAF_JUMP, SNOWBALL_FIGHT } from '../engine/seasonal';
 import { isNameLocked } from '../domain/templates';
 import { ACTIVITIES } from '../engine/activities';
 import type { Actor } from '../engine/actor';
@@ -92,6 +96,8 @@ export class ContextMenu {
     }
     // A fight always ends in making up (engine/fight.ts).
     if (kind === 'full' && couple) item('😤  Pick a fight (then make up)', () => w.startActivity('fight', actor.id));
+    if (couple && w.season === 'winter') item(`${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
+    if (couple && w.season === 'autumn') item(`${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
     if (kind === 'full') {
       sep();
       for (const s of SOLO) item(s.label, () => actor.animator.play(s.clip, { force: true }));
@@ -115,6 +121,30 @@ export class ContextMenu {
       item('Change couple…', () => void openMain('couple'));
       item('Settings…', () => void openMain('settings'));
       sep();
+      sub(`🌦  Season: ${SEASON_LABEL[w.season]}`, () => {
+        const p = seasonPrefsOf(w.settings.season);
+        const set = (next: SeasonPrefs) => void w.patchSettings({ season: next });
+        item('📅  Real calendar', () => set({ ...p, mode: 'calendar' }), { checked: p.mode === 'calendar' });
+        item(`🔄  Change by itself (every ${cycleLabel(p.cycleMinutes)})`, () => set(startCycle(p, p.cycleMinutes)), { checked: p.mode === 'cycle' });
+        if (p.mode === 'cycle') {
+          for (const m of CYCLE_CHOICES) item(`      every ${cycleLabel(m)}`, () => set(startCycle(p, m)), { checked: p.cycleMinutes === m });
+        }
+        sep();
+        for (const season of SEASONS) {
+          item(`Always ${SEASON_LABEL[season]}`, () => set(fixSeason(p, season)), { checked: p.mode === 'fixed' && p.fixed === season });
+        }
+        sep();
+        for (const lv of WEATHER_LEVELS) item(`Weather: ${WEATHER_LABEL[lv]}`, () => set({ ...p, weather: lv }), { checked: p.weather === lv });
+        item('👕  Seasonal clothes', () => set({ ...p, outfits: !p.outfits }), { checked: p.outfits });
+        if (w.weather.snowDepth > 0.3 || w.weather.leafDepth > 0.3 || w.toys.any) {
+          item('🧹  Sweep the snow & leaves', () => {
+            w.weather.clearAll();
+            w.toys.clear();
+            w.renderer.dirty = true;
+            w.kick();
+          });
+        }
+      });
       sub(`🗣  They speak: ${SPEECH_LABEL[w.settings.speech ?? 'eg']}`, () => {
         for (const lang of SPEECH_LANGS) {
           item(SPEECH_LABEL[lang], () => void w.patchSettings({ speech: lang }), { checked: (w.settings.speech ?? 'eg') === lang });

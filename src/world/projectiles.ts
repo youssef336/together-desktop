@@ -1,16 +1,16 @@
 import type { Toss } from '../engine/activity';
-import type { Throwable } from '../pixel/effects';
+import type { Tossable } from '../pixel/effects';
 import type { Particles } from './particles';
 
 /** Things that burst on impact; everything else falls and lies on the floor for a while. */
-const SQUASHY: Throwable[] = ['tomato', 'pie'];
+const SQUASHY: Tossable[] = ['tomato', 'pie', 'snowball'];
 /** Things that don't tumble end over end in the air. */
-const NO_SPIN: Throwable[] = ['tomato', 'pie'];
+const NO_SPIN: Tossable[] = ['tomato', 'pie', 'snowball'];
 const REST_S = 4.5;
 const MAX_ITEMS = 14;
 
 export interface Flying {
-  item: Throwable;
+  item: Tossable;
   x: number;
   y: number;
   angle: number;
