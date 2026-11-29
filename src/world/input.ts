@@ -68,6 +68,16 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
       w.story.baby.click();
       return;
     }
+    if (!actor && w.toys.sourceAt(e.clientX, e.clientY)) {
+      // Pull a fresh piece out of the pile and start rolling it.
+      canvas.setPointerCapture(e.pointerId);
+      w.toys.takeFromSource(e.clientX, e.clientY);
+      void native.setCapture(true);
+      toyDrag = { stack: null, x: e.clientX, y: e.clientY, at: performance.now(), moved: true, last: performance.now() };
+      w.renderer.dirty = true;
+      w.kick();
+      return;
+    }
     const toy = actor ? null : w.toys.hitTest(e.clientX, e.clientY);
     if (toy) {
       canvas.setPointerCapture(e.pointerId);

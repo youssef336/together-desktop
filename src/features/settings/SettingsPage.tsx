@@ -34,6 +34,12 @@ export function SettingsPage() {
           checked={s.mouseReactions}
           onChange={(v) => void save({ mouseReactions: v })}
         />
+        <Toggle
+          label="They pick fights on their own"
+          hint="Off: they only fight when you choose “😤 Pick a fight” (right-click → More…)."
+          checked={s.autoFights ?? false}
+          onChange={(autoFights) => void save({ autoFights })}
+        />
         <div className="mt-3">
           <Label>They speak</Label>
           <Chips options={SPEECH_LANGS} value={s.speech ?? 'eg'} labels={SPEECH_LABEL} onChange={(speech) => void save({ speech })} />

@@ -1,4 +1,5 @@
 import { ADOPTABLE, ANIMAL_LABEL, type PetRecord } from '../domain/pets';
+import { type Bond, bondOf, can, feed as feedBond, hungry, hurt as hurtBond, play as playBond, playful } from '../domain/bond';
 import { L, type Lines, pick } from '../domain/speech';
 import { newId } from '../domain/models';
 import type { Actor } from '../engine/actor';
@@ -18,7 +19,7 @@ import type { World } from './runtime';
  * Dogs chase cats. Pigeons fly off when someone comes close. Positions are CSS px.
  */
 
-type Mode = 'enter' | 'idle' | 'walk' | 'sit' | 'sleep' | 'follow' | 'chase' | 'leave' | 'fly' | 'eat' | 'act' | 'slide';
+type Mode = 'enter' | 'idle' | 'walk' | 'sit' | 'sleep' | 'follow' | 'chase' | 'leave' | 'fly' | 'eat' | 'act' | 'slide' | 'fetch' | 'hop' | 'bomb';
 
 export interface Animal {
   id: string;
@@ -43,6 +44,12 @@ export interface Animal {
   askedToStay: boolean;
   /** Group id for a flock of pigeons. */
   flock?: string;
+  /** Show your trust bar over it until this world time. */
+  barUntil: number;
+  /** Fetch: where it brings the toy back to. */
+  home?: number;
+  /** What to do on arriving (calls, fetch, specials). */
+  arrive?: () => void;
 }
 
 interface Prop {
@@ -56,7 +63,7 @@ const SPEED: Record<Species, { walk: number; run: number }> = {
   dog: { walk: 26, run: 78 },
   cat: { walk: 20, run: 70 },
   pigeon: { walk: 9, run: 90 },
-  penguin: { walk: 11, run: 46 },
+  penguin: { walk: 11, run: 85 },
   squirrel: { walk: 30, run: 70 },
 };
 
@@ -90,7 +97,7 @@ export class Animals {
   }
 
   get active(): boolean {
-    return this.list.some((a) => ['enter', 'walk', 'follow', 'chase', 'leave', 'fly', 'slide'].includes(a.mode) || a.bubble !== null) || this.props.length > 0;
+    return this.list.some((a) => ['enter', 'walk', 'follow', 'chase', 'leave', 'fly', 'slide', 'fetch', 'hop', 'bomb'].includes(a.mode) || a.bubble !== null || a.barUntil > this.w.time) || this.props.length > 0;
   }
 
   get any(): boolean {
@@ -142,7 +149,7 @@ export class Animals {
     const a: Animal = {
       id: newId(), species, x, y: this.ground, facing: side < 0 ? 1 : -1, mode: fromSide ? 'enter' : 'idle',
       tx: left + (right - left) * (0.2 + this.w.rnd() * 0.6), t: 0, life: 90 + this.w.rnd() * 120, trust: new Map(),
-      pet: null, bubble: null, chase: null, fly: 0, anim: this.w.rnd() * 10, askedToStay: false,
+      pet: null, bubble: null, chase: null, fly: 0, anim: this.w.rnd() * 10, askedToStay: false, barUntil: 0,
     };
     this.list.push(a);
     return a;
@@ -252,8 +259,39 @@ export class Animals {
     switch (a.mode) {
       case 'enter':
       case 'walk':
-        if (this.moveTo(a, dt, sp.walk)) this.rest(a);
+        if (this.moveTo(a, dt, a.arrive ? sp.run : sp.walk)) {
+          const fn = a.arrive;
+          a.arrive = undefined;
+          this.rest(a, fn ? 'sit' : 'idle');
+          fn?.();
+        }
         return true;
+      case 'fetch':
+        if (this.moveTo(a, dt, sp.run)) {
+          const fn = a.arrive;
+          a.arrive = undefined;
+          fn?.();
+        }
+        return true;
+      case 'hop': {
+        const k = Math.max(0, a.t);
+        a.fly = Math.abs(Math.sin(k * Math.PI * 2.5)) * this.s * 6;
+        if (a.t <= 0) {
+          a.fly = 0;
+          this.rest(a, 'sit');
+        }
+        return true;
+      }
+      case 'bomb': {
+        // A pigeon flying over someone's head.
+        a.fly = Math.max(a.fly, this.s * 50);
+        if (this.moveTo(a, dt, sp.run * 0.7)) {
+          const fn = a.arrive;
+          a.arrive = undefined;
+          fn?.();
+        }
+        return true;
+      }
       case 'idle':
       case 'sit':
       case 'sleep':
@@ -309,7 +347,12 @@ export class Animals {
         return true;
       }
       case 'slide':
-        if (this.moveTo(a, dt, sp.run)) this.rest(a);
+        if (this.moveTo(a, dt, sp.run)) {
+          const fn = a.arrive;
+          a.arrive = undefined;
+          this.rest(a);
+          fn?.();
+        }
         return true;
       case 'chase': {
         const c = a.chase;
@@ -466,12 +509,7 @@ export class Animals {
     a.trust.set(who.id, t);
     a.life += 40;
     if (t >= 3 && !a.pet) a.mode = 'follow';
-    // Friends now: ask you if it can stay.
-    const adopted = this.w.settings.pets ?? [];
-    if (t >= 4 && !a.pet && !a.askedToStay && !this.adoptBusy && ADOPTABLE.includes(a.species) && !adopted.some((p) => p.species === a.species)) {
-      a.askedToStay = true;
-      window.setTimeout(() => void this.adopt(a, who), 2500);
-    }
+    void ADOPTABLE;
   }
 
   /** Asks you; yes → named and kept. */
@@ -516,20 +554,22 @@ export class Animals {
   }
 
   /** The dog goes after the partner and grabs the hem. Then the partner gets their own back. */
-  sicDog(owner: Actor, victim: Actor): void {
+  sicDog(owner: Actor | null, victim: Actor, which?: Animal): void {
     const w = this.w;
-    const dog = this.dogFor(owner) ?? this.anyDog();
+    const dog = which ?? (owner ? this.dogFor(owner) : undefined) ?? this.anyDog();
     if (!dog || victim.mode === 'dragged') return;
     w.runner?.finish();
     w.runner = null;
     const vName = victim.character.nickname || victim.character.name;
-    const oName = owner.character.nickname || owner.character.name;
-    owner.mode = 'activity';
+    const oName = owner ? owner.character.nickname || owner.character.name : '';
     victim.mode = 'activity';
-    owner.target = null;
-    owner.faceTowards(victim);
-    owner.animator.play('wave', { force: true });
-    w.say(owner, L(`Get ${vName}! 😈🐶`, `هاته يا ${dog.pet?.name ?? 'كلب'}! 😈🐶`));
+    if (owner) {
+      owner.mode = 'activity';
+      owner.target = null;
+      owner.faceTowards(victim);
+      owner.animator.play('wave', { force: true });
+      w.say(owner, L(`Get ${vName}! 😈🐶`, `هاته يا ${dog.pet?.name ?? 'كلب'}! 😈🐶`));
+    }
     this.say(dog, L('WOOF!', 'هو هو!'));
     const { left, right } = w.bounds;
     window.setTimeout(() => {
@@ -553,6 +593,26 @@ export class Animals {
           w.say(victim, L('Ow! Let go of my clothes! 😭', 'آآآه! سيب هدومي! 😭'));
           w.shake(1.5, 0.3);
           w.kick();
+          if (!owner) {
+            // You sent it: the slipper goes at the dog, which runs off yelping.
+            window.setTimeout(() => {
+              victim.faceTowards({ x: dog.x } as Actor);
+              victim.animator.play('throw', { force: true, then: 'idle' });
+              w.toss({ item: 'slipper', from: { x: victim.x, y: victim.y - this.s * 30 }, to: { x: dog.x, y: dog.y - this.s * 8 }, seconds: 0.5, arc: 12, land: 'drop', floor: dog.y });
+              w.say(victim, L('Shoo! Go away! 😤', 'امشي يلا! 😤'));
+              window.setTimeout(() => {
+                this.say(dog, L('Yelp! 🐶', 'عاااو! 🐶'));
+                dog.mode = 'walk';
+                dog.tx = Math.max(left, Math.min(right, dog.x + (dog.x < victim.x ? -1 : 1) * this.s * 60));
+                if (victim.mode === 'activity') victim.mode = 'free';
+                victim.nextThinkAt = w.time + 4;
+                w.mood(victim, 'fought');
+                w.kick();
+              }, 520);
+              w.kick();
+            }, 1500);
+            return;
+          }
           window.setTimeout(() => {
             // Revenge: a slipper at the one who did it.
             this.rest(dog, 'sit');
@@ -591,6 +651,235 @@ export class Animals {
     w.kick();
   }
 
+  // ── You and the animal: the trust bar ──────────────────────────────────
+  bond(s: Species): Bond {
+    return bondOf(this.w.settings.bonds, s);
+  }
+
+  private setBond(s: Species, b: Bond): void {
+    void this.w.patchSettings({ bonds: { ...(this.w.settings.bonds ?? {}), [s]: b } });
+  }
+
+  /** A new level reached: a little celebration. */
+  private levelUp(a: Animal, before: Bond, after: Bond): void {
+    const w = this.w;
+    a.barUntil = w.time + 5;
+    const unlocked = (['play', 'call', 'trick', 'special'] as const).find((k) => !can(before, k) && can(after, k));
+    if (!unlocked) return;
+    w.effect('sparkle', a.x, a.y - this.s * 16, 1.2);
+    const label = {
+      play: L('It wants to play now! 🎾', 'بقى عايز يلعب! 🎾'),
+      call: L('It comes when you call it now! 📣', 'بقى ييجي لما تناديه! 📣'),
+      trick: L('It learned a trick! ✨', 'اتعلم حركة! ✨'),
+      special: L('It trusts you completely ❤️ — it listens to you now', 'بقى بيثق فيك خالص ❤️ — بيسمع كلامك'),
+    }[unlocked];
+    const near = w.actors.filter((x) => x.mode === 'free').sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+    if (near) w.say(near, label);
+    else this.say(a, label);
+  }
+
+  /** You feed it (a bone, a fish, seeds…). */
+  youFeed(a: Animal): void {
+    const w = this.w;
+    const before = this.bond(a.species);
+    if (!hungry(before)) {
+      this.say(a, L('*not hungry* 😌', '*شبعان* 😌'));
+      a.barUntil = w.time + 3;
+      return;
+    }
+    const food: PropId = a.species === 'dog' ? 'bone' : a.species === 'pigeon' ? 'seeds' : a.species === 'squirrel' ? 'nut' : 'fish';
+    this.props.push({ id: food, x: a.x + a.facing * this.s * 8, y: a.y, ttl: 2.5 });
+    a.mode = 'eat';
+    a.t = 2.5;
+    a.life += 60;
+    const after = feedBond(before);
+    this.setBond(a.species, after);
+    window.setTimeout(() => this.list.includes(a) && this.say(a, L('*yum* 😋', '*ممم* 😋')), 1200);
+    this.levelUp(a, before, after);
+    w.kick();
+  }
+
+  /** You play with it: fetch for dogs, yarn for cats, seeds for pigeons… */
+  youPlay(a: Animal): void {
+    const w = this.w;
+    const before = this.bond(a.species);
+    if (!can(before, 'play')) return;
+    if (!playful(before)) {
+      this.say(a, L('*tired* 😮‍💨', '*تعبان* 😮‍💨'));
+      a.barUntil = w.time + 3;
+      return;
+    }
+    const after = playBond(before);
+    this.setBond(a.species, after);
+    a.life += 60;
+    if (a.species === 'dog' || a.species === 'cat') {
+      const { left, right } = w.bounds;
+      const dir = a.x < (left + right) / 2 ? 1 : -1;
+      const land = Math.max(left, Math.min(right, a.x + dir * this.s * (60 + w.rnd() * 40)));
+      const toy = w.props.add(a.species === 'dog' ? 'ball' : 'yarn', a.x, a.y - this.s * 30, 8, {
+        vx: (land - a.x) / 0.9 / (this.s / 3), vy: -60, gravity: 140, floor: a.y,
+      });
+      a.home = a.x;
+      this.say(a, a.species === 'dog' ? L('WOOF! 🎾', 'هو! 🎾') : L('Mrrp! 🧶', 'مررر! 🧶'));
+      window.setTimeout(() => {
+        if (!this.list.includes(a)) return;
+        a.mode = 'fetch';
+        a.tx = land;
+        a.arrive = () => {
+          // Got it: back with the toy.
+          toy.hold = undefined;
+          toy.ttl = 30;
+          a.mode = 'fetch';
+          a.tx = a.home ?? a.x;
+          const carry = toy;
+          const follow = window.setInterval(() => {
+            carry.x = a.x + a.facing * this.s * 7;
+            carry.y = a.y - this.s * 3;
+            carry.vx = 0;
+            carry.vy = 0;
+            carry.gravity = 0;
+          }, 30);
+          a.arrive = () => {
+            window.clearInterval(follow);
+            w.props.remove(carry);
+            this.rest(a, 'sit');
+            this.say(a);
+            w.effect('heart', a.x, a.y - this.s * 14, 1);
+            this.levelUp(a, before, after);
+          };
+        };
+        w.kick();
+      }, 700);
+    } else {
+      a.mode = a.species === 'penguin' ? 'slide' : 'act';
+      a.t = 3;
+      if (a.species === 'penguin') {
+        const { left, right } = w.bounds;
+        a.tx = Math.max(left, Math.min(right, a.x + (w.rnd() < 0.5 ? -1 : 1) * this.s * 70));
+      }
+      this.say(a);
+      window.setTimeout(() => this.levelUp(a, before, after), 1500);
+    }
+    w.kick();
+  }
+
+  /** Come here (to where you right-clicked). */
+  call(a: Animal, x: number): void {
+    if (!can(this.bond(a.species), 'call')) return;
+    const { left, right } = this.w.bounds;
+    if (a.species === 'pigeon' && a.fly > 0) a.fly = 0;
+    a.mode = 'walk';
+    a.tx = Math.max(left, Math.min(right, x));
+    a.arrive = () => {
+      this.say(a);
+      this.w.effect('heart', a.x, a.y - this.s * 14, 0.8);
+    };
+    a.life += 60;
+    a.barUntil = this.w.time + 3;
+    this.w.kick();
+  }
+
+  /** A trick: a little hop dance. */
+  trick(a: Animal): void {
+    if (!can(this.bond(a.species), 'trick')) return;
+    a.mode = 'hop';
+    a.t = 1.6;
+    this.w.effect('sparkle', a.x, a.y - this.s * 14, 1.2);
+    this.say(a);
+    this.w.kick();
+  }
+
+  /** Its special move on one of the couple. */
+  special(a: Animal, victim: Actor): void {
+    const w = this.w;
+    if (!can(this.bond(a.species), 'special') || victim.mode === 'dragged') return;
+    if (a.species === 'dog') return this.sicDog(null, victim, a);
+    const other = w.actors.find((x) => x !== victim && x.mode === 'free');
+    const laugh = () => other && window.setTimeout(() => w.say(other, L('Hahahaha 😂', 'هههههههه 😂')), 800);
+    const ouch = (line: string, clip: 'hurt' | 'surprise' | 'dizzy' = 'hurt') => {
+      victim.target = null;
+      victim.animator.play(clip, { force: true, then: 'idle' });
+      w.say(victim, line);
+      victim.nextThinkAt = w.time + 4;
+      laugh();
+      w.kick();
+    };
+    switch (a.species) {
+      case 'cat':
+        a.mode = 'chase';
+        a.chase = {
+          actor: victim,
+          then: () => {
+            a.mode = 'act';
+            a.t = 1.2;
+            this.say(a, L('HSSS! 😾', 'فففف! 😾'));
+            w.effect('anger', victim.x, victim.y - this.s * 20, 0.6);
+            ouch(L('Ow! It scratched me! 😾', 'آي! خربشتني! 😾'));
+          },
+        };
+        break;
+      case 'pigeon':
+        a.mode = 'bomb';
+        a.tx = victim.x;
+        a.arrive = () => {
+          w.effect('cream', victim.x, victim.y - this.s * 36, 0.1);
+          ouch(L('What is… EW! 🤢', 'إيه ده؟!… يععع! 🤢'), 'surprise');
+          this.say(a, L('Coo 😇', 'كوو 😇'));
+          this.scatter(a);
+        };
+        break;
+      case 'penguin': {
+        // Belly-slides straight through them: they go flat, see stars, and get up cross.
+        const dir = victim.x > a.x ? 1 : -1;
+        const { left, right } = w.bounds;
+        a.mode = 'slide';
+        a.tx = victim.x;
+        this.say(a, L('Wheeee! 🐧', 'وييييي! 🐧'));
+        a.arrive = () => {
+          victim.mode = 'activity';
+          victim.target = null;
+          victim.animator.play('knocked', { force: true, then: 'knocked' });
+          w.effect('dizzy', victim.x, victim.y - this.s * 10, 2.6);
+          w.effect('dust', victim.x, victim.y - this.s * 4, 0.4);
+          w.shake(1.5, 0.25);
+          w.say(victim, L('Whoa— 😵', 'واااه— 😵'));
+          laugh();
+          // Keeps sliding a bit further.
+          a.mode = 'slide';
+          a.tx = Math.max(left, Math.min(right, victim.x + dir * this.s * 50));
+          window.setTimeout(() => {
+            if (victim.mode !== 'activity') return;
+            victim.animator.play('stomp', { force: true, then: 'idle' });
+            w.say(victim, L('That penguin! 😤🐧', 'البطريق ده! 😤🐧'));
+            victim.mode = 'free';
+            victim.nextThinkAt = w.time + 4;
+            w.kick();
+          }, 2600);
+          w.kick();
+        };
+        break;
+      }
+      case 'squirrel':
+        a.facing = victim.x > a.x ? 1 : -1;
+        a.mode = 'act';
+        a.t = 1;
+        w.toss({ item: 'acorn', from: { x: a.x, y: a.y - this.s * 8 }, to: { x: victim.x, y: victim.y - this.s * 30 }, seconds: 0.6, arc: 14, land: 'drop', floor: victim.y });
+        window.setTimeout(() => {
+          w.effect('pow', victim.x, victim.y - this.s * 30, 0.1);
+          ouch(L('Ow! An acorn?! 🌰', 'آي! بندقة؟! 🌰'), 'dizzy');
+          w.effect('dizzy', victim.x, victim.y - this.s * 30, 2);
+        }, 620);
+        break;
+    }
+    w.kick();
+  }
+
+  /** You keep it: a name, and it stays for good. */
+  keep(a: Animal, by: Actor): void {
+    if (!can(this.bond(a.species), 'keep')) return;
+    void this.adopt(a, by);
+  }
+
   /** A click on an animal. */
   click(a: Animal): void {
     if (a.species === 'pigeon') return this.scatter(a);
@@ -607,6 +896,8 @@ export class Animals {
   /** Hit by the whip (world/whip.ts). */
   whipped(a: Animal): void {
     const w = this.w;
+    this.setBond(a.species, hurtBond(this.bond(a.species)));
+    a.barUntil = w.time + 4;
     w.effect('star', a.x, a.y - this.s * 10, 0.4);
     if (a.species === 'pigeon') return this.scatter(a);
     if (a.species === 'dog') {
@@ -641,6 +932,8 @@ export class Animals {
       case 'follow':
       case 'chase':
       case 'leave':
+      case 'fetch':
+      case 'bomb':
         return Math.floor(a.anim * (a.mode === 'chase' ? 12 : 7)) % 2 === 0 ? 'walk1' : 'walk2';
       case 'slide':
         return 'act';
@@ -655,7 +948,7 @@ export class Animals {
   }
 
   private flying(a: Animal): boolean {
-    return a.species === 'pigeon' && a.fly > 0;
+    return a.species === 'pigeon' && a.fly > 0 && a.mode !== 'hop';
   }
 
   private size(a: Animal): number {
@@ -670,6 +963,34 @@ export class Animals {
     const w = Math.max(...bmp.rows.map((r) => r.length)) * ps;
     const h = bmp.rows.length * ps;
     return { x: a.x - w / 2, y: a.y - h - a.fly, w, h };
+  }
+
+  /** Your trust bar over its head: a heart and a pink bar (gold when full). */
+  private drawBar(ctx: CanvasRenderingContext2D, a: Animal, cx: number, bottom: number): Box {
+    const s = Math.max(2, this.s - 1);
+    const trust = this.bond(a.species).trust;
+    const w = 18 * s;
+    const h = 3 * s;
+    const x = Math.round(cx - w / 2 + 2 * s);
+    const y = Math.round(bottom - h);
+    ctx.fillStyle = '#3a2a35';
+    ctx.fillRect(x - s, y - s, w + 2 * s, h + 2 * s);
+    ctx.fillStyle = '#fbe1e3';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = trust >= 100 ? '#f2c94c' : '#e8707f';
+    ctx.fillRect(x, y, Math.round((w * trust) / 100), h);
+    // Level marks.
+    ctx.fillStyle = '#3a2a35';
+    for (const at of [20, 40, 65]) ctx.fillRect(x + Math.round((w * at) / 100), y, Math.max(1, s / 2), h);
+    const heart = artCanvas('heart-mini', { rows: ['.oo.oo.', 'oRRoRRo', 'oRRRRRo', '.oRRRo.', '..oRo..', '...o...'], palette: { o: '#3a2a35', R: '#e8707f' } });
+    ctx.drawImage(heart, x - 6 * s, y - s, heart.width * s, heart.height * s);
+    return { x: x - 7 * s, y: y - 2 * s, w: w + 9 * s, h: h + 8 * s };
+  }
+
+  /** Shows the bar (while its menu is open, and for a moment after). */
+  showBar(a: Animal, seconds = 6): void {
+    a.barUntil = this.w.time + seconds;
+    this.w.kick();
   }
 
   draw(ctx: CanvasRenderingContext2D, view: { w: number; h: number }): { boxes: Box[]; hits: HitRect[] } {
@@ -705,6 +1026,7 @@ export class Animals {
       const b = { x, y, w, h };
       boxes.push({ x: x - 2, y: y - 2, w: w + 4, h: h + 4 });
       if (a.mode !== 'leave') hits.push(b);
+      if (a.barUntil > this.w.time) boxes.push(this.drawBar(ctx, a, x + w / 2, y - this.s * 4));
     }
     ctx.restore();
     for (const a of this.list) {

@@ -386,6 +386,8 @@ export class World implements Stage {
     const pick = spontaneous[Math.floor(this.rnd() * spontaneous.length)]!;
     if (pick.id === 'gift' && this.rnd() > 0.25) return; // gifts are rare
     if (pick.id === 'fight') {
+      // Only when you pick one, unless you let them start their own.
+      if (!this.settings.autoFights) return;
       // Rarer still, and never when one of them is already sad, or on cooldown.
       if (this.rnd() > 0.3 || this.actors.some((a) => this.moodOf(a) < MOOD_SAD)) return;
       if (this.time - (this.lastFightAt ?? -Infinity) < pick.cooldown) return;
@@ -485,7 +487,7 @@ export class World implements Stage {
       // Feet leave a path through the snow and scatter the leaves.
       for (const a of this.actors) if (!a.arrived && a.mode !== 'dragged') this.weather.trample(a.x, dt);
     }
-    if (this.toys.any || this.season === 'winter') {
+    if (this.toys.any || this.toys.held) {
       if (this.toys.update(dt)) this.renderer.dirty = true;
     }
     if (!this.snowHinted && this.weather.bigSnow && !this.runner) {

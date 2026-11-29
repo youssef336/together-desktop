@@ -3,6 +3,8 @@ import type { MischiefPrefs } from './mischief';
 import { DEFAULT_SEASON_PREFS, type SeasonPrefs } from './season';
 import type { PetRecord } from './pets';
 import { DEFAULT_STORY, type Story } from './story';
+import type { Bond } from './bond';
+import type { Species } from '../pixel/animals';
 import type { SpeechLang } from './speech';
 import type { Signature } from './templates';
 import type { ActivityId, Personality, Preferences } from './personality';
@@ -142,6 +144,10 @@ export interface WorldSettings {
   pets: PetRecord[];
   /** Their story: dating → engaged → married → expecting → parents (domain/story.ts). */
   story: Story;
+  /** Fights start on their own now and then (off: only when you pick one). */
+  autoFights: boolean;
+  /** Your trust bar with each kind of animal (domain/bond.ts). */
+  bonds: Partial<Record<Species, Bond>>;
 }
 
 export const DEFAULT_SETTINGS: WorldSettings = {
@@ -171,6 +177,8 @@ export const DEFAULT_SETTINGS: WorldSettings = {
   animalsOn: true,
   pets: [],
   story: DEFAULT_STORY,
+  bonds: {},
+  autoFights: false,
 };
 
 export interface WorldEvent {
