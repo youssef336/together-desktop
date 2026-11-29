@@ -4,7 +4,7 @@ import { seasonalLook } from '../domain/wardrobe';
 import { L, pick } from '../domain/speech';
 import type { Actor } from '../engine/actor';
 import { Animator } from '../engine/animator';
-import { artCanvas, PROPS } from '../pixel/animals';
+import { artCanvas, babyBitmap, type BabyMood } from '../pixel/animals';
 import { type Box, drawCharacter } from '../pixel/draw';
 import type { HitRect } from '../platform/bridge';
 import { drawBubble, layoutBubble } from './bubbles';
@@ -26,6 +26,9 @@ export class Baby {
   private handAt = 200;
   private thinkAt = 0;
   bubble: { text: string; ttl: number } | null = null;
+  /** Crying / asleep until this world time. */
+  private cryUntil = 0;
+  private sleepUntil = 0;
   private lookCache: { key: string; look: Appearance } | null = null;
 
   constructor(
@@ -115,6 +118,8 @@ export class Baby {
       if (w.time >= this.cryAt && h.mode === 'free') {
         this.cryAt = w.time + 180 + w.rnd() * 200;
         this.say(L('Waaaah 😭', 'واااااء 😭'));
+        this.cryUntil = w.time + 3;
+        this.sleepUntil = w.time + 18;
         h.animator.play('rock', { force: true, then: 'rock' });
         h.nextThinkAt = w.time + 8;
         window.setTimeout(() => {
@@ -236,7 +241,14 @@ export class Baby {
     if (this.age === 'infant') {
       const at = this.bundleAt();
       if (!at) return { boxes, hits };
-      const img = artCanvas('bundle', PROPS.bundle);
+      const r = this.story.roles();
+      const mum = r?.bride.character.appearance;
+      const dad = r?.groom.character.appearance;
+      const kind = this.story.story.babyKind ?? 'boy';
+      const mood: BabyMood = this.w.time < this.cryUntil ? 'cry' : this.w.time < this.sleepUntil ? 'sleep' : 'calm';
+      const skin = mum?.skin ?? '#f5c9a6';
+      const hair = (kind === 'girl' ? mum?.hairColor : dad?.hairColor) ?? '#5a3825';
+      const img = artCanvas(`baby|${kind}|${mood}|${skin}|${hair}`, babyBitmap(kind, mood, skin, hair));
       const ps = Math.max(2, s - 1);
       const w = img.width * ps;
       const h = img.height * ps;

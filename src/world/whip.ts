@@ -24,26 +24,58 @@ const GRUDGE_S = 60;
 
 let cursorUrl: string | null = null;
 
-/** A little pixel whip for the cursor (handle bottom-left, lash curling up-right). */
+/**
+ * The whip cursor: a long tan lash with a dark outline that hooks over at the tip and snakes down
+ * to a dark leather handle — the tip (top-left) is the click point.
+ */
 function whipCursor(): string {
   if (cursorUrl) return cursorUrl;
   const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
+  c.width = 48;
+  c.height = 48;
   const ctx = c.getContext('2d')!;
-  const px = (x: number, y: number, col: string) => {
-    ctx.fillStyle = col;
-    ctx.fillRect(x * 2, y * 2, 2, 2);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const lash = () => {
+    ctx.beginPath();
+    ctx.moveTo(4, 10);
+    ctx.quadraticCurveTo(10, 2, 19, 6);
+    ctx.bezierCurveTo(27, 10, 22, 20, 18, 25);
+    ctx.bezierCurveTo(14, 31, 22, 36, 29, 37);
   };
-  // Handle.
-  for (let i = 0; i < 5; i++) {
-    px(1 + i, 14 - i, '#3a2a35');
-    px(2 + i, 14 - i, '#7a4a2c');
+  ctx.strokeStyle = '#5a3a1a';
+  ctx.lineWidth = 5;
+  lash();
+  ctx.stroke();
+  ctx.strokeStyle = '#f0b46a';
+  ctx.lineWidth = 3;
+  lash();
+  ctx.stroke();
+  // Braid marks along the lash.
+  ctx.strokeStyle = '#c8843a';
+  ctx.lineWidth = 1;
+  for (const [x, y] of [[9, 5], [15, 4], [21, 8], [22, 15], [19, 22], [17, 30], [23, 35]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x - 1, y - 1);
+    ctx.lineTo(x + 1, y + 1);
+    ctx.stroke();
   }
-  // Lash.
-  const lash: [number, number][] = [[7, 9], [8, 8], [9, 7], [10, 6], [11, 5], [12, 4], [13, 4], [14, 3], [14, 2], [13, 1], [12, 1]];
-  for (const [x, y] of lash) px(x, y, '#5a3825');
-  cursorUrl = `url(${c.toDataURL()}) 24 2, crosshair`;
+  // Handle.
+  ctx.strokeStyle = '#2f1f14';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(29, 37);
+  ctx.lineTo(43, 45);
+  ctx.stroke();
+  ctx.strokeStyle = '#7a4a2c';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(30, 37.5);
+  ctx.lineTo(42, 44.5);
+  ctx.stroke();
+  ctx.fillStyle = '#f0b46a';
+  for (const t of [0.25, 0.55, 0.85]) ctx.fillRect(30 + 12 * t - 1, 37.5 + 7 * t - 1, 2, 2);
+  cursorUrl = `url(${c.toDataURL()}) 4 10, crosshair`;
   return cursorUrl;
 }
 
@@ -103,7 +135,7 @@ export class Whip {
       this.grudge();
       return;
     }
-    w.say(a, pick({ en: ['OW! 😫', 'Hey!! That hurts!', 'Ouch ouch ouch!', 'What did I do?! 😭'], eg: ['آآآه! 😫', 'يا عم!! بيوجع!', 'آي آي آي!', 'أنا عملت إيه؟! 😭'] }, w.rnd));
+    w.say(a, pick({ en: ['OW! 😫', 'Hey!! That hurts!', 'Ouch ouch ouch!', 'What did I do?! 😭', 'Yes boss. Typing faster. 😰'], eg: ['آآآه! 😫', 'يا عم!! بيوجع!', 'آي آي آي!', 'أنا عملت إيه؟! 😭', 'حاضر يا ريس. هشتغل أسرع. 😰'] }, w.rnd));
     const p = a.character.personality;
     const partner = w.actors.find((o) => o !== a) ?? null;
     window.setTimeout(() => {
@@ -191,9 +223,15 @@ export class Whip {
       const mid = { x: (c.from.x + c.to.x) / 2 + 10 * s, y: Math.min(c.from.y, c.to.y) - 12 * s * (1 - u) };
       ctx.save();
       ctx.globalAlpha = 1 - u * 0.7;
-      ctx.strokeStyle = '#5a3825';
-      ctx.lineWidth = Math.max(2, s);
+      ctx.strokeStyle = '#5a3a1a';
+      ctx.lineWidth = Math.max(3, s + 1);
       ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(c.from.x, c.from.y);
+      ctx.quadraticCurveTo(mid.x, mid.y, c.to.x, c.to.y);
+      ctx.stroke();
+      ctx.strokeStyle = '#f0b46a';
+      ctx.lineWidth = Math.max(1, s - 1);
       ctx.beginPath();
       ctx.moveTo(c.from.x, c.from.y);
       ctx.quadraticCurveTo(mid.x, mid.y, c.to.x, c.to.y);

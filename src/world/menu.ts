@@ -17,6 +17,7 @@ import type { Interactions } from './interact';
 import type { World } from './runtime';
 import type { Animal } from './animals';
 import { ADOPTABLE } from '../domain/pets';
+import { can, FEED_GAIN, FOOD_LABEL, PLAY_GAIN, PLAY_LABEL, SPECIAL, UNLOCK, waitFor } from '../domain/bond';
 import { SPECIES } from '../pixel/animals';
 import { ANIMAL_LABEL } from '../domain/pets';
 import { OCCASION_LABEL, OCCASIONS } from '../domain/occasions';
@@ -136,16 +137,16 @@ export class ContextMenu {
         const dog = w.animals.dogFor(actor) ?? w.animals.anyDog();
         if (dog && partner) {
           const pn = partner.character.nickname || partner.character.name;
-          item(`🐶  Make ${w.animals.label(dog)} bite ${pn} 😈`, () => w.animals.sicDog(actor, partner));
+          const ok = can(w.animals.bond('dog'), 'special');
+          item(ok ? `🐶  Make ${w.animals.label(dog)} bite ${pn} 😈` : `🔒  Make the dog bite ${pn} (dog trust 100%)`, () => ok && w.animals.sicDog(actor, partner));
         }
         for (const a of w.animals.list.filter((x) => x.species === 'dog' || x.species === 'cat')) {
           item(`🐾  Pet ${w.animals.label(a)}`, () => w.animals.pet(a, actor));
-          item(`${a.species === 'cat' ? '🐟' : '🦴'}  Feed ${w.animals.label(a)}`, () => w.animals.feed(a, actor));
         }
         sep();
         for (const sp of SPECIES) {
           const l = ANIMAL_LABEL[sp];
-          item(`${l.emoji}  Call a ${l.en}`, () => w.animals.callOne(sp));
+          item(`${l.emoji}  Call a ${l.en}  (❤️ ${Math.round(w.animals.bond(sp).trust)}%)`, () => w.animals.callOne(sp));
         }
         sep();
         item('Animals visit now and then', () => void w.patchSettings({ animalsOn: !w.settings.animalsOn }), { checked: w.settings.animalsOn });
@@ -168,7 +169,7 @@ export class ContextMenu {
         sep();
         for (const o of OCCASIONS) item(`Celebrate now: ${OCCASION_LABEL[o]}`, () => w.occasions.previewNow(o), { checked: w.occasions.current === o });
         if (w.weather.snowDepth > 0.3 || w.weather.leafDepth > 0.3 || w.toys.any) {
-          item('🧹  Sweep the snow & leaves', () => {
+          item('🧹  Sweep the ground', () => {
             w.weather.clearAll();
             w.toys.clear();
             w.renderer.dirty = true;
@@ -207,47 +208,68 @@ export class ContextMenu {
     this.reposition(x, y);
   }
 
-  /** Right-click on an animal. */
+  /** Right-click on an animal: your trust bar and what it unlocks. */
   openAnimal(a: Animal, x: number, y: number): void {
     const w = this.w;
     const el = this.el;
     el.replaceChildren();
+    const bond = w.animals.bond(a.species);
     const title = document.createElement('div');
     title.className = 'td-menu-title';
-    title.textContent = w.animals.label(a);
+    title.textContent = `${w.animals.label(a)}  ·  ❤️ ${Math.round(bond.trust)}%`;
     el.appendChild(title);
-    const item = (label: string, fn: () => void) => {
+    const bar = document.createElement('div');
+    bar.className = 'td-trust';
+    const fill = document.createElement('span');
+    fill.style.width = `${bond.trust}%`;
+    if (bond.trust >= 100) fill.className = 'full';
+    bar.appendChild(fill);
+    el.appendChild(bar);
+    const hint = document.createElement('div');
+    hint.className = 'td-menu-hint';
+    hint.textContent = bond.trust < 100 ? 'Feed it, then play with it, to fill the bar.' : 'It trusts you completely ❤️';
+    el.appendChild(hint);
+    const item = (label: string, fn: () => void, lock?: { need: number }) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = label;
-      b.addEventListener('click', () => {
-        this.close();
-        fn();
-      });
+      const locked = !!lock && bond.trust < lock.need;
+      b.textContent = locked ? `🔒 ${label}  (${lock!.need}%)` : label;
+      b.disabled = locked;
+      if (!locked) {
+        b.addEventListener('click', () => {
+          this.close();
+          fn();
+        });
+      }
       el.appendChild(b);
     };
-    const near = [...w.actors].filter((p) => p.mode === 'free').sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x));
+    const sep = () => el.appendChild(document.createElement('hr'));
+    w.animals.showBar(a, 9999);
+    const now = Date.now();
+    const feedWait = waitFor(bond, 'feed', now);
+    item(feedWait ? `${FOOD_LABEL[a.species]}  (in ${feedWait}s)` : `${FOOD_LABEL[a.species]}  +${FEED_GAIN}`, () => w.animals.youFeed(a));
+    const playWait = waitFor(bond, 'play', now);
+    item(playWait && can(bond, 'play') ? `${PLAY_LABEL[a.species]}  (in ${playWait}s)` : `${PLAY_LABEL[a.species]}  +${PLAY_GAIN}`, () => w.animals.youPlay(a), { need: UNLOCK.play });
+    item('📣 Come here', () => w.animals.call(a, x), { need: UNLOCK.call });
+    item('✨ Do a trick', () => w.animals.trick(a), { need: UNLOCK.trick });
+    sep();
+    const sp = SPECIAL[a.species];
+    for (const v of w.actors) {
+      const n = v.character.nickname || v.character.name;
+      item(`${sp.emoji} ${sp.en} ${n}`, () => w.animals.special(a, v), { need: UNLOCK.special });
+    }
+    const near = [...w.actors].sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x));
     const owner = w.actors.find((p) => p.id === a.pet?.ownerId) ?? near[0];
-    if (a.species === 'dog' || a.species === 'cat') {
-      for (const p of near) {
-        const n = p.character.nickname || p.character.name;
-        item(`🐾  ${n} pets it`, () => w.animals.pet(a, p));
-        item(`${a.species === 'cat' ? '🐟' : '🦴'}  ${n} feeds it`, () => w.animals.feed(a, p));
-      }
-    }
-    if (a.species === 'dog' && w.actors.length === 2 && owner) {
-      const victim = w.actors.find((p) => p !== owner)!;
-      const vn = victim.character.nickname || victim.character.name;
-      item(`😈  Bite ${vn}!`, () => w.animals.sicDog(owner, victim));
-    }
-    if (!a.pet && ADOPTABLE.includes(a.species) && owner) item('❤️  Keep it', () => void w.animals.adopt(a, owner));
+    if (!a.pet && ADOPTABLE.includes(a.species) && owner) item('❤️ Keep it (give it a name)', () => w.animals.keep(a, owner), { need: UNLOCK.keep });
     if (a.pet && owner) {
-      item('✏️  Rename…', () => void this.talk?.renameAnimal(a, owner));
-      item('👋  Let it go', () => void w.animals.release(a));
+      item('✏️ Rename…', () => void this.talk?.renameAnimal(a, owner));
+      item('👋 Let it go', () => void w.animals.release(a));
     }
-    item(w.whip.on ? '🪢  Put the whip away' : '🪢  Whip', () => w.whip.toggle());
+    sep();
+    item(w.whip.on ? '🪢 Put the whip away' : '🪢 Whip', () => w.whip.toggle());
     el.hidden = false;
     this.reposition(x, y);
+    this.onClose = () => w.animals.showBar(a, 3);
   }
 
   private setMischief(actor: Actor, prefs: MischiefPrefs): void {
@@ -270,9 +292,13 @@ export class ContextMenu {
     w.kick();
   }
 
+  private onClose: (() => void) | null = null;
+
   close(): void {
     if (this.el.hidden) return;
     this.el.hidden = true;
+    this.onClose?.();
+    this.onClose = null;
     this.w.renderer.extraHit.delete('menu');
     void native.setCapture(false);
     this.w.renderer.dirty = true;

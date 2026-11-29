@@ -26,8 +26,10 @@ const dogTop = [
   '..oTTTTTTTTWWTo...',
 ];
 const DOG: Record<AnimalPose, string[]> = {
-  walk1: [...dogTop, '..oTo.oTo..oTo.oTo', '..oDo..oDo.oDo..oDo'.slice(0, 18), '..oo....oo..oo..oo'],
-  walk2: [...dogTop, '...oTooTo...oTooTo', '...oDooDo...oDooDo', '...oo.oo....oo.oo.'],
+  // Near legs (T) and far legs (D) swap between spread and tucked.
+  // Legs grow out from under the body: striding (near legs T apart), then tucked together.
+  walk1: [...dogTop, '..oTooDo..oDooTo..', '.oTo..oDooDo..oTo.', '.ooo...oooo...ooo.'],
+  walk2: [...dogTop, '...oTDo....oDTo...', '...oTDo....oDTo...', '...oooo....oooo...'],
   sit: [
     '............oo....',
     '...........oDDo...',
@@ -69,9 +71,9 @@ const DOG: Record<AnimalPose, string[]> = {
     '.oTTooooooRYRoPPo.',
     '..oTTTTTTTTTTTooo.',
     '..oTTTTTTTTWWTo...',
-    '..oTo.oTo..oTo.oTo',
-    '..oDo..oDo.oDo..oD',
-    '..oo....oo..oo..oo',
+    '...oTDo....oDTo...',
+    '...oTDo....oDTo...',
+    '...oooo....oooo...',
   ],
 };
 
@@ -206,6 +208,10 @@ export const PROPS = {
     palette: { o: OUT, Y: '#f8d86a', R: '#d94a3a' },
   },
   balloon: { rows: ['.ooo.', 'oBBBo', 'oBWBo', 'oBBBo', '.oBo.', '..o..'], palette: { o: OUT, B: '#5b9fe0', W: '#cfe6ff' } },
+  seeds: { rows: ['Y.y.Y.y', '.y.Y.y.', 'y.Y.y.Y'], palette: { Y: '#d9b25a', y: '#a8843a' } },
+  nut: { rows: ['.oo.', 'oCCo', 'oBBo', 'oBBo', '.oo.'], palette: { o: OUT, C: '#7a4a2c', B: '#c98b4b' } },
+  ball: { rows: ['.ooo.', 'oYWYo', 'oYYYo', 'oWYYo', '.ooo.'], palette: { o: OUT, Y: '#c8e04a', W: '#f6f1e9' } },
+  yarn: { rows: ['.ooo..', 'oRWRo.', 'oRRWo.', 'oWRRoo', '.ooo.o'], palette: { o: OUT, R: '#e8707f', W: '#f4a8c0' } },
   splash: { rows: ['B..B..B', '.B.B.B.', 'BBBBBBB', '.B.B.B.'], palette: { B: '#7fb8f0' } },
 } satisfies Record<string, Bitmap>;
 export type PropId = keyof typeof PROPS;
@@ -231,4 +237,36 @@ export function artCanvas(key: string, bmp: Bitmap): HTMLCanvasElement {
   );
   canvasCache.set(key, c);
   return c;
+}
+
+/** A real little baby (held in their arms): face, a tuft of hair, a onesie. Calm, crying or asleep. */
+export type BabyMood = 'calm' | 'cry' | 'sleep';
+
+export function babyBitmap(kind: 'boy' | 'girl', mood: BabyMood, skin: string, hair: string): Bitmap {
+  const eyes = mood === 'calm' ? '.oSESSSSESo.' : '.oScSSSScSo.';
+  const mouth = mood === 'cry' ? '.oSSSMMSSSo.' : mood === 'sleep' ? '.oSSSSSSSSo.' : '.oSSSmmSSSo.';
+  const cheeks = mood === 'cry' ? '.oRTSSSSTRo.' : '.oRSSSSSSRo.';
+  const bow = kind === 'girl';
+  return {
+    rows: [
+      bow ? '...PPoPP....' : '....oooo....',
+      bow ? '...oPHPHo...' : '...oHHHHo...',
+      '..oSHSSHSo..',
+      '.oSSSSSSSSo.',
+      eyes,
+      cheeks,
+      mouth,
+      '..oSSSSSSo..',
+      '.oBBBBBBBBo.',
+      'oSBBBBBBBBSo',
+      '.oBBBWWBBBo.',
+      '.oBBBBBBBBo.',
+      '..oBBo.oBBo.',
+      '..ooo...ooo.',
+    ],
+    palette: {
+      o: '#3a2a35', H: hair, S: skin, E: '#2f2b3a', c: '#7a5a5a', R: '#f4a8a8', m: '#c8606a', M: '#8a3a4a',
+      T: '#9fd0f0', B: bow ? '#f4a8c0' : '#9fc4e8', W: '#fbf6ee', P: '#e8707f',
+    },
+  };
 }
