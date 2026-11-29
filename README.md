@@ -23,6 +23,10 @@ Not everything is open on day one any more. A ⭐ bar (right-click either of the
 | 7 | Mischief |
 | 8 | Skipping ahead in their story |
 
+The fast way up: ⭐ stars float over them every couple of minutes (click one: +8, a gold one +25), three daily quests (+30 each, +40 for all three) and a bonus for coming back day after day.
+
+🐞 Developer glitch: right-click either of them and click the ⭐ bar three times quickly = next level. On the Home page, click the "How close you are" title five times = everything open (five more = back to Lv 1).
+
 Locked items stay visible with a 🔒 and the level they open at, so there's always something to look forward to. Their story, the animals and the seasons keep living on their own whatever your level.
 
 ## New in v0.7 — earn their trust, build in every season

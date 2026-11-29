@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addXp, allowed, LEVEL_XP, levelOf, MAX_LEVEL, newlyUnlocked, progress, unlocked } from './closeness';
+import { addXp, dayKey, EMPTY_DAILY, questsFor, rollDay, streakXp, tickQuest, allowed, LEVEL_XP, levelOf, MAX_LEVEL, newlyUnlocked, progress, unlocked } from './closeness';
 
 describe('closeness', () => {
   it('levels up at the thresholds', () => {
@@ -37,5 +37,44 @@ describe('closeness', () => {
     expect(newlyUnlocked(20, 30)).toEqual(['dance', 'walk', 'heart-pop']);
     expect(newlyUnlocked(20, 61)).toContain('build');
     expect(newlyUnlocked(30, 31)).toEqual([]);
+  });
+});
+
+describe('daily quests', () => {
+  const day = new Date(2026, 10, 29, 10);
+  it('picks three stable quests a day, no building before it opens', () => {
+    const q = questsFor('2026-11-29', 0);
+    expect(q).toHaveLength(3);
+    expect(new Set(q).size).toBe(3);
+    expect(questsFor('2026-11-29', 0)).toEqual(q);
+    for (let i = 1; i <= 28; i++) expect(questsFor(`2026-11-${String(i).padStart(2, '0')}`, 0)).not.toContain('build');
+  });
+
+  it('keeps the streak going on consecutive days and resets after a gap', () => {
+    const d1 = rollDay(EMPTY_DAILY, day, 0);
+    expect(d1.daily.streak).toBe(1);
+    expect(d1.bonus).toBe(streakXp(1));
+    expect(rollDay(d1.daily, day, 0).bonus).toBe(0);
+    const next = new Date(2026, 10, 30, 9);
+    const d2 = rollDay(d1.daily, next, 0);
+    expect(d2.daily.streak).toBe(2);
+    expect(d2.bonus).toBe(15);
+    expect(rollDay(d2.daily, new Date(2026, 11, 3), 0).daily.streak).toBe(1);
+    expect(dayKey(next)).toBe('2026-11-30');
+  });
+
+  it('pays out a quest at its target, and a bonus for all three', () => {
+    let d = { ...EMPTY_DAILY, day: 'x', quests: ['game', 'build', 'talk'] as const } as typeof EMPTY_DAILY;
+    let r = tickQuest(d, 'game');
+    expect(r.reward).toBe(30);
+    d = r.daily;
+    expect(tickQuest(d, 'game').reward).toBe(0);
+    d = tickQuest(d, 'build').daily;
+    d = tickQuest(d, 'talk').daily;
+    d = tickQuest(d, 'talk').daily;
+    r = tickQuest(d, 'talk');
+    expect(r.all).toBe(true);
+    expect(r.reward).toBe(70);
+    expect(tickQuest(d, 'poke').reward).toBe(0);
   });
 });

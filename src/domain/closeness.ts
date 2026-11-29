@@ -3,7 +3,7 @@
 // fill it; each level unlocks something new, so there is always a next thing to look forward to.
 // The whip takes points away, but never below the level you reached (nothing gets locked again).
 
-export type XpSource = 'talk' | 'activity' | 'game' | 'build' | 'animal' | 'poke' | 'time' | 'whip';
+export type XpSource = 'talk' | 'activity' | 'game' | 'build' | 'animal' | 'poke' | 'time' | 'whip' | 'star' | 'gold-star';
 
 export const GAIN: Record<XpSource, number> = {
   talk: 4,
@@ -14,6 +14,8 @@ export const GAIN: Record<XpSource, number> = {
   poke: 1,
   time: 3,
   whip: -8,
+  star: 8,
+  'gold-star': 25,
 };
 
 /** Spam guard: a source only counts again after this long (ms). */
@@ -26,6 +28,8 @@ export const COOLDOWN_MS: Record<XpSource, number> = {
   poke: 8_000,
   time: 0,
   whip: 0,
+  star: 0,
+  'gold-star': 0,
 };
 
 /** Keeping them company: a little XP every this many seconds they're on screen. */
@@ -143,4 +147,90 @@ export function newlyUnlocked(before: number, after: number): Feature[] {
   const out: Feature[] = [];
   for (let lv = a + 1; lv <= b; lv++) out.push(...unlocksAt(lv));
   return out;
+}
+
+// ── The fast way up: daily quests and a streak ─────────────────────────────
+// Three small quests a day (+30 each, +40 more for all three) and a bonus for coming back
+// day after day. Together with the ⭐ stars that float up over them, a focused day is worth
+// a level or two.
+
+export type QuestId = 'talk' | 'activity' | 'game' | 'build' | 'animal' | 'poke' | 'star';
+
+export const QUEST: Record<QuestId, { target: number; en: string; eg: string }> = {
+  talk: { target: 3, en: 'Answer 3 of their questions', eg: 'رد على 3 من أسئلتهم' },
+  activity: { target: 3, en: 'Start 3 things together', eg: 'ابدأ 3 حاجات معاهم' },
+  game: { target: 1, en: 'Finish a game with them', eg: 'خلّص لعبة معاهم' },
+  build: { target: 1, en: 'Build something from the season pile', eg: 'ابني حاجة من كومة الموسم' },
+  animal: { target: 3, en: 'Feed or play with an animal 3 times', eg: 'أكّل أو العب مع حيوان 3 مرات' },
+  poke: { target: 5, en: 'Poke them 5 times', eg: 'اضغط عليهم 5 مرات' },
+  star: { target: 3, en: 'Catch 3 floating stars ⭐', eg: 'امسك 3 نجوم طايرة ⭐' },
+};
+
+export const QUEST_XP = 30;
+export const ALL_QUESTS_XP = 40;
+
+export interface Daily {
+  day: string;
+  quests: QuestId[];
+  counts: Partial<Record<QuestId, number>>;
+  done: QuestId[];
+  allDone: boolean;
+  streak: number;
+}
+
+export const EMPTY_DAILY: Daily = { day: '', quests: [], counts: {}, done: [], allDone: false, streak: 0 };
+
+/** Local calendar day, yyyy-mm-dd. */
+export function dayKey(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function hash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Today's three quests (the same all day; building only once it's open). */
+export function questsFor(day: string, xp: number): QuestId[] {
+  const pool = (Object.keys(QUEST) as QuestId[]).filter((q) => q !== 'build' || unlocked(xp, 'build'));
+  let h = hash(day);
+  const out: QuestId[] = [];
+  while (out.length < 3 && pool.length) {
+    out.push(pool.splice(h % pool.length, 1)[0]!);
+    h = Math.floor(h / 7) + 13;
+  }
+  return out;
+}
+
+/** Coming back each day: 10 XP, +5 for every day in a row (up to 40). */
+export function streakXp(streak: number): number {
+  return 10 + 5 * Math.min(6, Math.max(0, streak - 1));
+}
+
+/** A new day: fresh quests, and the streak goes on (yesterday) or starts over. */
+export function rollDay(d: Daily, now: Date, xp: number): { daily: Daily; bonus: number } {
+  const day = dayKey(now);
+  if (d.day === day) return { daily: d, bonus: 0 };
+  const y = new Date(now);
+  y.setDate(y.getDate() - 1);
+  const streak = d.day === dayKey(y) ? d.streak + 1 : 1;
+  return { daily: { day, quests: questsFor(day, xp), counts: {}, done: [], allDone: false, streak }, bonus: streakXp(streak) };
+}
+
+/** Something counted toward a quest: returns the new state and any XP it earned. */
+export function tickQuest(d: Daily, q: QuestId): { daily: Daily; reward: number; finished: QuestId | null; all: boolean } {
+  if (!d.quests.includes(q) || d.done.includes(q)) return { daily: d, reward: 0, finished: null, all: false };
+  const n = (d.counts[q] ?? 0) + 1;
+  const counts = { ...d.counts, [q]: n };
+  if (n < QUEST[q].target) return { daily: { ...d, counts }, reward: 0, finished: null, all: false };
+  const done = [...d.done, q];
+  const all = !d.allDone && d.quests.every((x) => done.includes(x));
+  return { daily: { ...d, counts, done, allDone: d.allDone || all }, reward: QUEST_XP + (all ? ALL_QUESTS_XP : 0), finished: q, all };
+}
+
+export function questOf(src: XpSource): QuestId | null {
+  if (src === 'gold-star') return 'star';
+  return src in QUEST ? (src as QuestId) : null;
 }
