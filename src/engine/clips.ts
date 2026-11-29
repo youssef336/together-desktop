@@ -24,6 +24,8 @@ export const CLIP_IDS = [
   'talk', 'happy', 'surprise', 'blush', 'dangle', 'land', 'cheer', 'think', 'pout', 'sadIdle', 'catch',
   // Fights (engine/fight.ts)
   'angry', 'punch', 'windup', 'throw', 'hurt', 'duck', 'dizzy', 'sulk', 'chase', 'flee', 'stomp',
+  // Their story (engine/story-scenes.ts)
+  'kneel', 'rock',
 ] as const;
 export type ClipId = (typeof CLIP_IDS)[number];
 
@@ -31,6 +33,16 @@ const f = (p: Partial<Pose>, extra: Omit<Frame, 'pose'> = {}): Frame => ({ pose:
 const times = (n: number, fr: Frame): Frame[] => Array.from({ length: n }, () => fr);
 
 const CLIPS: Clip[] = [
+  {
+    // Down on one knee, holding up the ring.
+    id: 'kneel', label: 'Kneel', category: 'social', fps: 3, loop: true, priority: 3,
+    frames: [f({ legs: 'sit', arms: 'reach', mouth: 'smile', blush: true }), f({ legs: 'sit', arms: 'reach', mouth: 'smile', blush: true, bob: 1 })],
+  },
+  {
+    // Rocking the baby in their arms.
+    id: 'rock', label: 'Rock the baby', category: 'social', fps: 2, loop: true, priority: 2,
+    frames: [f({ arms: 'hug', eyes: 'happy', mouth: 'smile' }), f({ arms: 'hug', eyes: 'happy', mouth: 'smile', bob: 1 })],
+  },
   {
     id: 'idle', label: 'Idle', category: 'idle', fps: 4, loop: true, priority: 0,
     frames: [...times(3, f({})), ...times(3, f({ bob: 1 })), f({}), f({ eyes: 'closed' }), ...times(2, f({})), ...times(3, f({ bob: 1 }))],

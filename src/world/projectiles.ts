@@ -3,7 +3,7 @@ import type { Tossable } from '../pixel/effects';
 import type { Particles } from './particles';
 
 /** Things that burst on impact; everything else falls and lies on the floor for a while. */
-const SQUASHY: Tossable[] = ['tomato', 'pie', 'snowball'];
+const SQUASHY: Tossable[] = ['tomato', 'pie', 'snowball', 'balloon'];
 /** Things that don't tumble end over end in the air. */
 const NO_SPIN: Tossable[] = ['tomato', 'pie', 'snowball'];
 const REST_S = 4.5;

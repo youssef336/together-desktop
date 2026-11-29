@@ -15,6 +15,11 @@ import { GAMES } from './games/registry';
 import { GAME_IDS } from './games/types';
 import type { Interactions } from './interact';
 import type { World } from './runtime';
+import type { Animal } from './animals';
+import { ADOPTABLE } from '../domain/pets';
+import { SPECIES } from '../pixel/animals';
+import { ANIMAL_LABEL } from '../domain/pets';
+import { OCCASION_LABEL, OCCASIONS } from '../domain/occasions';
 
 const QUICK: ActivityId[] = ['hug', 'coffee', 'talk', 'dance'];
 const FULL: ActivityId[] = ['talk', 'hug', 'dance', 'walk', 'coffee', 'play', 'sit', 'sleep'];
@@ -81,6 +86,7 @@ export class ContextMenu {
       this.reposition(x, y);
     });
     item('💬  Talk to me', () => void this.talk?.ask(actor));
+    item(w.whip.on ? '🪢  Put the whip away (Esc)' : '🪢  Whip', () => w.whip.toggle());
     sub('🎮  Play with me', () => {
       for (const id of GAME_IDS) {
         const g = GAMES[id];
@@ -96,6 +102,10 @@ export class ContextMenu {
     }
     // A fight always ends in making up (engine/fight.ts).
     if (kind === 'full' && couple) item('😤  Pick a fight (then make up)', () => w.startActivity('fight', actor.id));
+    if (kind === 'full' && couple && w.story.story.stage !== 'parents') {
+      const next = { dating: '💍  Propose now', engaged: '👰  The wedding, now', married: '🤰  Good news…', expecting: '👶  The baby is coming' }[w.story.story.stage];
+      item(next, () => w.story.playNext());
+    }
     if (couple && w.season === 'winter') item(`${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
     if (couple && w.season === 'autumn') item(`${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
     if (kind === 'full') {
@@ -121,6 +131,25 @@ export class ContextMenu {
       item('Change couple…', () => void openMain('couple'));
       item('Settings…', () => void openMain('settings'));
       sep();
+      sub('🐾  Animals', () => {
+        const partner = w.actors.find((a) => a !== actor);
+        const dog = w.animals.dogFor(actor) ?? w.animals.anyDog();
+        if (dog && partner) {
+          const pn = partner.character.nickname || partner.character.name;
+          item(`🐶  Make ${w.animals.label(dog)} bite ${pn} 😈`, () => w.animals.sicDog(actor, partner));
+        }
+        for (const a of w.animals.list.filter((x) => x.species === 'dog' || x.species === 'cat')) {
+          item(`🐾  Pet ${w.animals.label(a)}`, () => w.animals.pet(a, actor));
+          item(`${a.species === 'cat' ? '🐟' : '🦴'}  Feed ${w.animals.label(a)}`, () => w.animals.feed(a, actor));
+        }
+        sep();
+        for (const sp of SPECIES) {
+          const l = ANIMAL_LABEL[sp];
+          item(`${l.emoji}  Call a ${l.en}`, () => w.animals.callOne(sp));
+        }
+        sep();
+        item('Animals visit now and then', () => void w.patchSettings({ animalsOn: !w.settings.animalsOn }), { checked: w.settings.animalsOn });
+      });
       sub(`🌦  Season: ${SEASON_LABEL[w.season]}`, () => {
         const p = seasonPrefsOf(w.settings.season);
         const set = (next: SeasonPrefs) => void w.patchSettings({ season: next });
@@ -136,6 +165,8 @@ export class ContextMenu {
         sep();
         for (const lv of WEATHER_LEVELS) item(`Weather: ${WEATHER_LABEL[lv]}`, () => set({ ...p, weather: lv }), { checked: p.weather === lv });
         item('👕  Seasonal clothes', () => set({ ...p, outfits: !p.outfits }), { checked: p.outfits });
+        sep();
+        for (const o of OCCASIONS) item(`Celebrate now: ${OCCASION_LABEL[o]}`, () => w.occasions.previewNow(o), { checked: w.occasions.current === o });
         if (w.weather.snowDepth > 0.3 || w.weather.leafDepth > 0.3 || w.toys.any) {
           item('🧹  Sweep the snow & leaves', () => {
             w.weather.clearAll();
@@ -172,6 +203,49 @@ export class ContextMenu {
     credit.className = 'td-menu-credit';
     credit.textContent = 'Bello Together ♥';
     el.appendChild(credit);
+    el.hidden = false;
+    this.reposition(x, y);
+  }
+
+  /** Right-click on an animal. */
+  openAnimal(a: Animal, x: number, y: number): void {
+    const w = this.w;
+    const el = this.el;
+    el.replaceChildren();
+    const title = document.createElement('div');
+    title.className = 'td-menu-title';
+    title.textContent = w.animals.label(a);
+    el.appendChild(title);
+    const item = (label: string, fn: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () => {
+        this.close();
+        fn();
+      });
+      el.appendChild(b);
+    };
+    const near = [...w.actors].filter((p) => p.mode === 'free').sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x));
+    const owner = w.actors.find((p) => p.id === a.pet?.ownerId) ?? near[0];
+    if (a.species === 'dog' || a.species === 'cat') {
+      for (const p of near) {
+        const n = p.character.nickname || p.character.name;
+        item(`🐾  ${n} pets it`, () => w.animals.pet(a, p));
+        item(`${a.species === 'cat' ? '🐟' : '🦴'}  ${n} feeds it`, () => w.animals.feed(a, p));
+      }
+    }
+    if (a.species === 'dog' && w.actors.length === 2 && owner) {
+      const victim = w.actors.find((p) => p !== owner)!;
+      const vn = victim.character.nickname || victim.character.name;
+      item(`😈  Bite ${vn}!`, () => w.animals.sicDog(owner, victim));
+    }
+    if (!a.pet && ADOPTABLE.includes(a.species) && owner) item('❤️  Keep it', () => void w.animals.adopt(a, owner));
+    if (a.pet && owner) {
+      item('✏️  Rename…', () => void this.talk?.renameAnimal(a, owner));
+      item('👋  Let it go', () => void w.animals.release(a));
+    }
+    item(w.whip.on ? '🪢  Put the whip away' : '🪢  Whip', () => w.whip.toggle());
     el.hidden = false;
     this.reposition(x, y);
   }

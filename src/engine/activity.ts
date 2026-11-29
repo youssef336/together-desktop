@@ -10,7 +10,7 @@ export type EffectKind =
   // Fights (engine/fight.ts)
   | 'pow' | 'anger' | 'dust' | 'feathers' | 'splat' | 'cream' | 'storm' | 'heartbreak' | 'dizzy' | 'rose' | 'love'
   // Seasons (engine/seasonal.ts, world/seasons.ts)
-  | 'snowpoof' | 'swirl';
+  | 'snowpoof' | 'swirl' | 'splash';
 
 export interface Point {
   x: number;
@@ -86,7 +86,7 @@ export interface Step {
   update(ctx: Ctx, dt: number): boolean;
 }
 
-export type MomentId = 'wave-at' | 'gift' | 'glance' | 'comfort' | 'fight' | 'snowball-fight' | 'leaf-jump';
+export type MomentId = 'wave-at' | 'gift' | 'glance' | 'comfort' | 'fight' | 'snowball-fight' | 'leaf-jump' | 'balloon-fight' | 'story';
 
 /** The partner's comfort lands: mood goes up. */
 export const cheerUp = (): Step => ({

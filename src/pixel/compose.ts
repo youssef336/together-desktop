@@ -1,6 +1,6 @@
 import type { Appearance } from '../domain/appearance';
-import { drawGlasses, drawHat, drawJewelry, drawScarfCollar, drawScarfTail } from './accessories';
-import { drawArms, drawCup, drawHead, drawLegs, drawSkirt, drawTorso } from './body';
+import { drawGlasses, drawHat, drawJewelry, drawScarfCollar, drawScarfTail, drawSeasonHat } from './accessories';
+import { drawArms, drawBelly, drawCoatTail, drawCup, drawHead, drawLegs, drawSkirt, drawTorso } from './body';
 import { PixelBuffer } from './buffer';
 import { drawFace } from './face';
 import { drawHairBack, drawHairFront } from './hair';
@@ -20,13 +20,16 @@ export function composeCharacter(a: Appearance, p: Pose): PixelBuffer {
   drawLegs(buf, a, l, p);
   drawTorso(buf, a, l);
   drawSkirt(buf, a, l);
+  drawCoatTail(buf, a, l);
   drawScarfTail(buf, a, l);
   const cup = drawArms(buf, a, l, p);
+  drawBelly(buf, a, l);
   drawHead(buf, a, l);
   drawScarfCollar(buf, a, l);
   drawFace(buf, a, l, p);
   drawHairFront(buf, a, l);
   drawHat(buf, a, l);
+  drawSeasonHat(buf, a, l);
   drawGlasses(buf, a, l);
   drawJewelry(buf, a, l);
   if (cup) drawCup(buf, cup);
