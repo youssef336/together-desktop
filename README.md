@@ -12,7 +12,14 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 ![Bello and Malouka in their own look, then dressed for winter, spring, summer and autumn](docs/seasons.png)
 
-The world has seasons now, and **their clothes change with them on their own** — a little spin in a whirl of sparkles, one after the other, and they come out dressed for the new season (Bello still looks like Bello in a sweater; a dress stays a dress). Their own look in the editor never changes.
+The world has seasons now, and **they get a whole new outfit for each one, on their own** — a little spin in a whirl of sparkles, one after the other, and they come out dressed for the new season. Their face, hair and real glasses stay theirs; their own look in the editor never changes.
+
+| | Trousers style (Bello) | Dress style (Malouka) |
+|---|---|---|
+| ❄️ Winter | navy puffer jacket, pompom beanie, red scarf & mittens, boots | long cream coat over her dress, pink earmuffs, scarf & mittens, tights |
+| 🌸 Spring | open denim jacket, white tee, chinos, white sneakers | white flowery dress, flower crown |
+| ☀️ Summer | Hawaiian shirt, swim shorts, straw hat, sunglasses, flip-flops | yellow polka-dot sundress, wide sun hat, sunglasses |
+| 🍂 Autumn | brown leather jacket over an orange sweater, dark jeans, boots | belted trench coat, beret, tights, boots |
 
 - **Which season** (Settings → *Seasons*, or right-click → More… → 🌦): the **real calendar** (northern or southern hemisphere), **change by itself** every 5 min … 1 day, or **always one** season.
 - **❄️ Winter**: beanies, scarves and boots. Snow falls in calm and heavy spells and **piles up on the floor of your screen**; their feet leave a path through it. They roll snowballs now and then — and you can too: **drag a snowball along the snow and it grows**. Drop a smaller ball on a bigger one to stack them; **three make a snowman**, and one of them walks over to give it a carrot nose, a scarf and a hat. Then they play with it: hug it, dance with it, talk to it… and now and then one knocks its head off with a snowball (the other is *not* amused). Drop or fling a snowball at one of them for a direct hit. **Snowball fights** start on their own (or right-click → ❄️).
