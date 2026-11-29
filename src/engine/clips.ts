@@ -26,6 +26,8 @@ export const CLIP_IDS = [
   'angry', 'punch', 'windup', 'throw', 'hurt', 'duck', 'dizzy', 'sulk', 'chase', 'flee', 'stomp',
   // Their story (engine/story-scenes.ts)
   'kneel', 'rock',
+  // Knocked flat (a penguin slid into them).
+  'knocked',
 ] as const;
 export type ClipId = (typeof CLIP_IDS)[number];
 
@@ -33,6 +35,11 @@ const f = (p: Partial<Pose>, extra: Omit<Frame, 'pose'> = {}): Frame => ({ pose:
 const times = (n: number, fr: Frame): Frame[] => Array.from({ length: n }, () => fr);
 
 const CLIPS: Clip[] = [
+  {
+    // Flat on the floor, seeing stars.
+    id: 'knocked', label: 'Knocked over', category: 'reaction', fps: 3, loop: true, priority: 5,
+    frames: [f({ arms: 'up', eyes: 'hurt', mouth: 'open' }, { lie: true }), f({ arms: 'up', eyes: 'closed', mouth: 'sad' }, { lie: true })],
+  },
   {
     // Down on one knee, holding up the ring.
     id: 'kneel', label: 'Kneel', category: 'social', fps: 3, loop: true, priority: 3,
