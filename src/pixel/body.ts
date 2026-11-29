@@ -5,7 +5,7 @@ import type { ArmPose, Pose } from './pose';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
 
-const SLEEVE_ROWS = { tee: 2, hoodie: 5, sweater: 5, shirt: 5, dress: 1, tank: 0 } as const;
+const SLEEVE_ROWS = { tee: 2, hoodie: 5, sweater: 5, shirt: 5, dress: 1, tank: 0, puffer: 5, coat: 5, jacket: 5, hawaiian: 2 } as const;
 export const CUP = '#fbf6ee';
 export const COFFEE = '#6b4226';
 
@@ -27,11 +27,11 @@ export function drawLegs(buf: PixelBuffer, a: Appearance, l: Layout, p: Pose): v
     const bottomRow = GROUND - 1 - up;
     for (let y = l.ly; y <= bottomRow; y++) {
       const k = y - l.ly;
-      let c = a.skin;
+      let c = a.legwear ?? a.skin;
       if (a.bottom === 'pants' && a.top !== 'dress') c = a.bottomColor;
       if (a.bottom === 'shorts' && a.top !== 'dress' && k < 3) c = a.bottomColor;
       buf.span(x0, x1, y, c);
-      if (c !== a.skin) buf.px(i === 0 ? x1 : x0, y, shade(c, -0.12));
+      if (c !== a.skin && c !== a.legwear) buf.px(i === 0 ? x1 : x0, y, shade(c, -0.12));
     }
     drawShoe(buf, a, i === 0 ? x0 - 1 : x0, i === 0 ? x1 : x1 + 1, GROUND - up);
   });
@@ -93,6 +93,105 @@ export function drawTorso(buf: PixelBuffer, a: Appearance, l: Layout): void {
       buf.span(mid - 1, mid + 2, l.ty, a.skin);
       buf.span(l.torsoL, l.torsoR, l.ty + 5, dark);
       break;
+    case 'puffer': {
+      // Puffy: a pixel wider, quilted every two rows, a zip down the middle, a high collar.
+      for (let y = l.ty + 1; y < l.ty + 7; y++) {
+        buf.px(l.torsoL - 1, y, c);
+        buf.px(l.torsoR + 1, y, dark);
+      }
+      buf.span(l.torsoL, l.torsoR, l.ty, shade(c, 0.18));
+      for (const y of [l.ty + 2, l.ty + 4, l.ty + 6]) buf.span(l.torsoL - 1, l.torsoR + 1, y, shade(c, -0.2));
+      for (let y = l.ty; y < l.ty + 8; y++) buf.px(mid, y, shade(c, -0.32));
+      break;
+    }
+    case 'coat': {
+      // Lapels, a row of buttons; the tail is drawn over the legs (drawCoatTail).
+      const inner = a.innerColor ?? '#fbf6ee';
+      buf.span(mid, mid + 1, l.ty, inner);
+      buf.px(mid - 1, l.ty, shade(c, 0.2));
+      buf.px(mid + 2, l.ty, shade(c, 0.2));
+      buf.px(mid, l.ty + 1, inner);
+      for (let y = l.ty + 2; y < l.ty + 8; y++) buf.px(mid + 1, y, dark);
+      for (const y of [l.ty + 3, l.ty + 5, l.ty + 7]) buf.px(mid, y, shade(c, -0.45));
+      break;
+    }
+    case 'jacket': {
+      // Open jacket: what's underneath shows down the middle.
+      const inner = a.innerColor ?? '#fbf6ee';
+      for (let y = l.ty; y < l.ty + 8; y++) buf.span(mid - 1, mid + 2, y, y === l.ty + 7 ? shade(inner, -0.1) : inner);
+      buf.px(mid - 2, l.ty, shade(c, 0.25));
+      buf.px(mid + 3, l.ty, shade(c, 0.25));
+      buf.px(mid - 2, l.ty + 1, shade(c, 0.25));
+      buf.px(mid + 3, l.ty + 1, shade(c, 0.25));
+      buf.px(l.torsoL + 1, l.ty + 4, dark); // pockets
+      buf.px(l.torsoR - 2, l.ty + 4, dark);
+      break;
+    }
+    case 'hawaiian':
+      buf.points([[mid - 2, l.ty], [mid - 1, l.ty], [mid + 2, l.ty], [mid + 3, l.ty]], shade(c, 0.3));
+      buf.span(mid, mid + 1, l.ty, a.skin);
+      buf.points([[mid, l.ty + 2], [mid, l.ty + 4], [mid, l.ty + 6]], '#fbf6ee');
+      break;
+  }
+  drawPattern(buf, a, l.torsoL, l.torsoR, l.ty + 1, l.ty + 7);
+}
+
+/** Prints: little flowers, polka dots, a Hawaiian print, or a coat belt. */
+function drawPattern(buf: PixelBuffer, a: Appearance, x0: number, x1: number, y0: number, y1: number): void {
+  const p = a.topPattern;
+  if (!p) return;
+  if (p === 'belt') {
+    const y = y0 + 4;
+    buf.span(x0, x1, y, shade(a.topColor, -0.35));
+    buf.px(13, y, '#f2c94c');
+    return;
+  }
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (buf.get(x, y) !== a.topColor && buf.get(x, y) !== shade(a.topColor, -0.14)) continue;
+      const k = (x * 3 + y * 5) % 11;
+      if (p === 'dots' && y % 2 === 1 && (x + (y % 4 === 1 ? 0 : 2)) % 4 === 0) buf.px(x, y, '#fbf6ee');
+      if (p === 'floral' && k === 0) buf.px(x, y, '#e8707f');
+      if (p === 'floral' && k === 5) buf.px(x, y, '#f2c94c');
+      if (p === 'hawaii' && k === 0) buf.px(x, y, '#f4a8c0');
+      if (p === 'hawaii' && k === 4) buf.px(x, y, '#f8d86a');
+      if (p === 'hawaii' && k === 8) buf.px(x, y, '#fbf6ee');
+    }
+  }
+}
+
+/** A round belly (expecting), drawn in front of the arms so it shows from the front. */
+export function drawBelly(buf: PixelBuffer, a: Appearance, l: Layout): void {
+  if (!a.belly) return;
+  const c = a.top === 'jacket' || a.top === 'coat' ? (a.innerColor ?? a.topColor) : a.topColor;
+  const hw = [0, 2.6, 3.6, 4.6][a.belly]!;
+  const top = l.ty + 3;
+  const bottom = l.ty + 7 + (a.belly >= 2 ? 1 : 0) + (a.belly === 3 ? 1 : 0);
+  const cy = (top + bottom) / 2;
+  const ry = (bottom - top) / 2 + 0.5;
+  const cx = 13.5;
+  for (let y = top; y <= bottom; y++) {
+    const k = (y - cy) / ry;
+    const half = hw * Math.sqrt(Math.max(0, 1 - k * k));
+    const x0 = Math.round(cx - half);
+    const x1 = Math.round(cx + half) - 1;
+    if (x1 < x0) continue;
+    buf.span(x0, x1, y, shade(c, 0.06));
+    buf.px(x0, y, shade(c, -0.25));
+    buf.px(x1, y, shade(c, -0.25));
+    if (y === bottom) buf.span(x0, x1, y, shade(c, -0.25));
+  }
+  buf.px(Math.round(cx - hw / 2), top + 1, shade(c, 0.4));
+}
+
+/** A coat's lower half, over the legs (and over the top of a skirt or dress under it). */
+export function drawCoatTail(buf: PixelBuffer, a: Appearance, l: Layout): void {
+  if (a.top !== 'coat') return;
+  const c = a.topColor;
+  const rows = Math.min(3, Math.max(1, l.legLen - 2));
+  for (let k = 0; k < rows; k++) {
+    buf.span(l.torsoL, l.torsoR, l.ly + k, k === rows - 1 ? shade(c, -0.14) : c);
+    buf.px(14, l.ly + k, shade(c, -0.3));
   }
 }
 
@@ -106,6 +205,7 @@ export function drawSkirt(buf: PixelBuffer, a: Appearance, l: Layout): void {
     const grow = 1 + Math.floor(k / 2);
     buf.span(l.torsoL - grow, l.torsoR + grow, l.ly + k, k === rows - 1 ? shade(c, -0.12) : c);
   }
+  if (isDress) drawPattern(buf, a, l.torsoL - 2, l.torsoR + 2, l.ly, l.ly + rows - 2);
 }
 
 function rightArm(pose: ArmPose, l: Layout, side: 'a' | 'b'): Rect[] {
@@ -170,7 +270,8 @@ function drawCrossedArms(buf: PixelBuffer, a: Appearance, l: Layout): void {
 function paintArm(buf: PixelBuffer, a: Appearance, rects: Rect[]): void {
   const sleeve = Math.min(SLEEVE_ROWS[a.top], rects.length - 2);
   rects.forEach(([x, y, w, h], i) => {
-    const c = i < sleeve ? a.topColor : a.skin;
+    const hand = i >= rects.length - 2;
+    const c = i < sleeve ? a.topColor : hand && a.mittens ? a.mittens : a.skin;
     buf.rect(x, y, w, h, c);
   });
 }

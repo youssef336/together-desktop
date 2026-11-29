@@ -52,6 +52,8 @@ export class Weather {
   private spellTarget = 0.4;
   private wind = 0;
   private coverDirty = true;
+  /** Spring: flowers that grow where they walk (x, which one, 0..1 grown). */
+  readonly flowers: { x: number; kind: 0 | 1; grow: number }[] = [];
   /** True once the ground had real snow (the world reacts once per winter). */
   bigSnow = false;
 
@@ -97,7 +99,7 @@ export class Weather {
   }
 
   private get melting(): boolean {
-    return (this.season !== 'winter' && this.maxOf(this.snow) > 0) || (this.season !== 'autumn' && this.maxOf(this.leaves) > 0);
+    return (this.season !== 'winter' && this.maxOf(this.snow) > 0) || (this.season !== 'autumn' && this.maxOf(this.leaves) > 0) || this.flowers.some((f) => f.grow < 1);
   }
 
   private maxOf(a: Float32Array): number {
@@ -149,8 +151,14 @@ export class Weather {
     return got;
   }
 
-  /** Feet pressing a path through the snow and scattering the leaves. */
+  /** Feet pressing a path through the snow and scattering the leaves (and, in spring, flowers spring up). */
   trample(x: number, dt: number): void {
+    if (this.season === 'spring' && this.level !== 'off' && Math.random() < dt * 0.25 && this.flowers.length < 30) {
+      if (!this.flowers.some((f) => Math.abs(f.x - x) < 6 * this.s)) {
+        this.flowers.push({ x, kind: Math.random() < 0.5 ? 0 : 1, grow: 0 });
+        this.coverDirty = true;
+      }
+    }
     const c = this.col(x);
     for (const arr of [this.snow, this.leaves]) {
       if (arr[c] !== undefined && arr[c]! > 1.5) {
@@ -243,6 +251,17 @@ export class Weather {
           this.leaves[i] = Math.max(0, this.leaves[i]! - rot * dt);
           this.coverDirty = true;
         }
+      }
+    }
+    // Flowers grow in spring and fade the rest of the year.
+    for (let i = this.flowers.length - 1; i >= 0; i--) {
+      const f = this.flowers[i]!;
+      const g = f.grow;
+      f.grow = this.season === 'spring' ? Math.min(1, g + dt * 0.25) : g - dt * 0.02;
+      if (Math.floor(g * 3) !== Math.floor(f.grow * 3)) this.coverDirty = true;
+      if (f.grow <= 0) {
+        this.flowers.splice(i, 1);
+        this.coverDirty = true;
       }
     }
     if (this.snowDepth > 3.2) this.bigSnow = true;
@@ -398,6 +417,14 @@ export class Weather {
       }
       top = Math.min(top, y);
     }
+    for (const f of this.flowers) {
+      const img = bitmapCanvas(f.kind === 0 ? 'flower' : 'flowerBlue');
+      const rows = Math.max(1, Math.ceil(img.height * Math.min(1, f.grow)));
+      const ps = Math.max(2, Math.round(s * 0.8));
+      // Grows from the stem up: draw only the bottom rows until it's fully out.
+      ctx.drawImage(img, 0, img.height - rows, img.width, rows, Math.round(f.x - (img.width * ps) / 2), g - rows * ps, img.width * ps, rows * ps);
+      top = Math.min(top, g - rows * ps);
+    }
     if (top === Infinity) return null;
     return { x: 0, y: top - 2, w: this.view.w, h: g - top + 2 };
   }
@@ -443,6 +470,7 @@ export class Weather {
 
   clearAll(): void {
     this.flakes.length = 0;
+    this.flowers.length = 0;
     this.snow.fill(0);
     this.leaves.fill(0);
     this.coverDirty = true;

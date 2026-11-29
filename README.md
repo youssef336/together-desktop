@@ -8,20 +8,59 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 *Each row is a different character, each column a pose (idle, breathing, walking, waving, cheering, hugging, holding a cup, sipping, sitting, surprised). None of it is a static image: the art is generated from the character's parts, so every animation fits every design.*
 
+## New — 💍 Their story
+
+Every hug, coffee, dance, walk — and every making-up after a fight — adds **love**. With enough of it:
+
+1. **The proposal** — he takes a deep breath (sweating), walks over, goes **down on one knee with a ring**: *«تتجوزيني؟ 💍»*. If she's in a good mood: *«أيوه، ألف مرة أيوه!»*, a shower of hearts and a pink-gold glow. If not: *«هفكّر… 🙈»* and he tries again later.
+2. **The wedding** — they spin into a **dark suit and a white dress with a veil and tiara**, a **zaffa** (drums, *«لولولولي!»*) as they walk together, a **wedding cake**, a kiss, and a **first dance**. They keep the wedding clothes on for a little while.
+3. **The good news** — *«عندي خبر حلو… هنجيب بيبي! 👶»* — and you pick: boy, girl or surprise.
+4. **Expecting** — **her belly grows** over the days (three sizes, over any outfit), and now and then a **midnight craving**: *«عايزة مانجا. دلوقتي. 🥭»* — he runs off the screen and comes back with one.
+5. **The baby** — a **stork** flies in and drops a bundle in her arms. **You name the baby**, then a **sebou**: lanterns and *«اسمع كلام مامتك!… وكلام باباك كمان!»*.
+6. **The child grows up** — a bundle they carry, rock when it cries and hand over (*«شيله شوية 😮‍💨»*); then a toddler who follows them, a schoolkid, a teenager (*«يوه يا ماما 🙄»*), and a grown-up who dresses for the seasons like them. **A birthday with a cake at every new age.**
+
+Speed: *slow* (weeks), *normal* (days) or *fast* (an evening). Settings → *Their story* shows where they are and can make the next step happen now (or right-click → More…).
+
+## New — 🐾 Animals
+
+![The animals and the story's props](docs/animals.png)
+
+Now and then a visitor wanders in: a **dog**, a **cat**, a few **pigeons** (a **penguin** that belly-slides on the snow in winter, a **squirrel** in autumn).
+
+- They **pet** it and **feed** it (a bone, a fish). A dog that trusts one of them **follows them around** — and then they **ask you if it can stay**: say yes and **name it**; it's theirs for good.
+- **Make the dog bite the other one** 😈 (right-click): it chases them across the desktop, grabs their clothes (*«سيب هدومي! 😭»*)… and then a slipper flies back at whoever sent it.
+- Dogs chase cats. Pigeons fly off when someone comes close (or when you click them).
+- Right-click an animal: pet, feed, keep it, rename, let it go.
+
+## New — 🪢 The whip
+
+Right-click → **🪢 Whip** (Esc puts it away): the cursor becomes a whip, and a click lands a cartoon crack — stars, *«آآآه!»*, no harm done. They answer in character: one **throws a slipper back at your cursor**, the other **hides behind their partner**, and the partner steps in to protect them (*«سيبه في حاله! 😠»*) or just laughs. Whip a pet and its owner is *not* happy. **Overdo it** (four in 40 seconds) and they both turn their backs on you: storm clouds, *«خلاص. مش بنكلمك. 😤»*, and every click gets a *«همف»* for a minute.
+
+## New — 🎉 Special days
+
+**Ramadan**: lanterns and a crescent hang over them, *«رمضان كريم»*, iftar talk at sunset. **Eid al-Fitr / al-Adha**: a hug, *«كل سنة وانت طيب»* and *«العيدية بقى 💸»*. **Valentine's Day**: a rose and hearts. **New Year**: stars. Dates come from the Islamic calendar built into the system. Preview any of them: right-click → 🌦 → *Celebrate now*.
+
 ## New — 🌦 Seasons
 
 ![Bello and Malouka in their own look, then dressed for winter, spring, summer and autumn](docs/seasons.png)
 
-The world has seasons now, and **their clothes change with them on their own** — a little spin in a whirl of sparkles, one after the other, and they come out dressed for the new season (Bello still looks like Bello in a sweater; a dress stays a dress). Their own look in the editor never changes.
+The world has seasons now, and **they get a whole new outfit for each one, on their own** — a little spin in a whirl of sparkles, one after the other, and they come out dressed for the new season. Their face, hair and real glasses stay theirs; their own look in the editor never changes.
+
+| | Trousers style (Bello) | Dress style (Malouka) |
+|---|---|---|
+| ❄️ Winter | navy puffer jacket, pompom beanie, red scarf & mittens, boots | long cream coat over her dress, pink earmuffs, scarf & mittens, tights |
+| 🌸 Spring | open denim jacket, white tee, chinos, white sneakers | white flowery dress, flower crown |
+| ☀️ Summer | Hawaiian shirt, swim shorts, straw hat, sunglasses, flip-flops | yellow polka-dot sundress, wide sun hat, sunglasses |
+| 🍂 Autumn | brown leather jacket over an orange sweater, dark jeans, boots | belted trench coat, beret, tights, boots |
 
 - **Which season** (Settings → *Seasons*, or right-click → More… → 🌦): the **real calendar** (northern or southern hemisphere), **change by itself** every 5 min … 1 day, or **always one** season.
 - **❄️ Winter**: beanies, scarves and boots. Snow falls in calm and heavy spells and **piles up on the floor of your screen**; their feet leave a path through it. They roll snowballs now and then — and you can too: **drag a snowball along the snow and it grows**. Drop a smaller ball on a bigger one to stack them; **three make a snowman**, and one of them walks over to give it a carrot nose, a scarf and a hat. Then they play with it: hug it, dance with it, talk to it… and now and then one knocks its head off with a snowball (the other is *not* amused). Drop or fling a snowball at one of them for a direct hit. **Snowball fights** start on their own (or right-click → ❄️).
-- **🍂 Autumn**: hoodies and a brown scarf, falling leaves that gather in drifts, and they **run and jump into the leaf pile** (right-click → 🍂).
-- **🌸 Spring**: petals on the wind, butterflies, a flower in long hair, achoo 🤧.
-- **☀️ Summer**: tees, shorts, slippers and sunglasses, motes of sunlight, the odd butterfly, sweat and *«حر موت 🥵»*.
+- **🍂 Autumn**: falling leaves that gather in drifts, they **run and jump into the leaf pile** (right-click → 🍂), and now and then **the wind blows her beret away** and she runs after it.
+- **🌸 Spring**: petals on the wind, butterflies, **flowers that grow where they walk**, achoo 🤧.
+- **☀️ Summer**: Hawaiian shirt and straw hat / polka-dot sundress and sun hat, motes of sunlight, butterflies, *«حر موت 🥵»*, and **water balloon fights** 💦.
 - They talk about the season now and then, and say something when it changes.
 - Out of season, the snow melts (snowmen too) and the leaves fade away. *Sweep the snow & leaves* is in the 🌦 menu.
-- **Light on your computer**: weather runs at 15 fps (10 in low-performance mode, where it is also lighter), never more than 90 flakes at once, the snow on the floor is drawn once and reused, and everything stops when they are paused or hidden. Weather can be set to *Light* or *Off*.
+- **Light on your computer**: weather and animals run at 15 fps (10 in low-performance mode, where it is also lighter), never more than 90 flakes at once, the snow on the floor is drawn once and reused, and everything stops when they are paused or hidden. Weather can be set to *Light* or *Off*.
 
 ## New — 🗣 English or Egyptian
 
@@ -99,6 +138,7 @@ pnpm typecheck
 pnpm dev          # UI only, in a browser (no desktop world; data in localStorage, clearly bannered)
 pnpm sheet        # re-render docs/sprites.png from the pixel composer
 pnpm seasons      # re-render docs/seasons.png (seasonal clothes)
+pnpm animals      # re-render docs/animals.png (animals and props)
 pnpm icons        # regenerate app + tray icons
 ```
 

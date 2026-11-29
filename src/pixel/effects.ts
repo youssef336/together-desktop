@@ -179,13 +179,16 @@ export const BITMAPS = {
     rows: ['.ooo.', 'oWWLo', 'oWWWo', 'oLWWo', '.ooo.'],
     palette: { o: '#8ea6bf', W: '#ffffff', L: '#dce9f5' },
   },
+  balloon: { rows: ['.ooo.', 'oBBBo', 'oBWBo', 'oBBBo', '.oBo.', '..o..'], palette: { o: OUT, B: '#5b9fe0', W: '#cfe6ff' } },
+  drop: { rows: ['.B.', 'BWB', '.B.'], palette: { B: '#7fb8f0', W: '#e6f3ff' } },
+  hat: { rows: ['..oooo..', '.oHHHHo.', 'oHHHHHHo', 'oooooooo'], palette: { o: OUT, H: '#8a2a3a' } },
 } satisfies Record<string, Bitmap>;
 
 /** Things a character can throw in a fight (engine/fight.ts picks one, world/projectiles.ts flies it). */
 export const THROWABLES = ['slipper', 'pillow', 'tomato', 'book', 'remote', 'banana', 'pie', 'sock'] as const;
 export type Throwable = (typeof THROWABLES)[number];
 /** Anything that can fly through the air: fight throwables, and snowballs in winter. */
-export type Tossable = Throwable | 'snowball';
+export type Tossable = Throwable | 'snowball' | 'balloon';
 
 export type BitmapId = keyof typeof BITMAPS;
 

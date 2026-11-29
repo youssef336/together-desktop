@@ -5,6 +5,7 @@ import { SPEECH_LABEL, SPEECH_LANGS } from '../../domain/speech';
 import { Button, Card, Chips, Label, Slider, Title, Toggle } from '../../ui/controls';
 import { MischiefCard } from './MischiefCard';
 import { SeasonsCard } from './SeasonsCard';
+import { StoryCard } from './StoryCard';
 
 export function SettingsPage() {
   const s = useApp((st) => st.settings);
@@ -71,6 +72,8 @@ export function SettingsPage() {
       </Card>
 
       <SeasonsCard />
+
+      <StoryCard />
 
       <MischiefCard />
 

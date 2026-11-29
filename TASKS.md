@@ -89,9 +89,10 @@ Legend: `[x]` done and verified · `[~]` done, not yet verified on every platfor
 - [x] Seasons: calendar / cycle / fixed, weather, seasonal clothes with a costume-change spin (v0.5)
 - [x] Winter: snow piling up, snowballs you can roll, stacking a snowman, snowball fights (v0.5)
 - [x] Autumn leaf piles; spring petals and butterflies (v0.5)
-- [ ] Animals that visit (dog, cat, pigeons…), befriend / adopt
-- [ ] The whip tool
-- [ ] Life path: proposal → wedding → baby
+- [x] Animals that visit (dog, cat, pigeons, penguin, squirrel), befriend / adopt, the dog bites (v0.6)
+- [x] The whip tool (v0.6)
+- [x] Their story: proposal → wedding → news → pregnancy → stork + sebou → the child grows up (v0.6)
+- [x] Water balloon fights, spring flowers, autumn gusts; Ramadan, Eid, Valentine's, New Year (v0.6)
 - [ ] Seasonal scenes (Halloween, winter)
 
 ## Mischief
