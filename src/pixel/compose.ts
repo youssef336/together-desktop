@@ -1,5 +1,5 @@
 import type { Appearance } from '../domain/appearance';
-import { drawGlasses, drawHat, drawJewelry } from './accessories';
+import { drawGlasses, drawHat, drawJewelry, drawScarfCollar, drawScarfTail } from './accessories';
 import { drawArms, drawCup, drawHead, drawLegs, drawSkirt, drawTorso } from './body';
 import { PixelBuffer } from './buffer';
 import { drawFace } from './face';
@@ -11,7 +11,7 @@ export const OUTLINE = '#3a2a35';
 
 /**
  * Composes one frame of a character. Layer order matters:
- * back hair → legs → torso → skirt → arms → head → face → front hair → hat → glasses → jewelry → cup → outline.
+ * back hair → legs → torso → skirt → scarf tail → arms → head → scarf collar → face → front hair → hat → glasses → jewelry → cup → outline.
  */
 export function composeCharacter(a: Appearance, p: Pose): PixelBuffer {
   const buf = new PixelBuffer(SPRITE_W, SPRITE_H);
@@ -20,8 +20,10 @@ export function composeCharacter(a: Appearance, p: Pose): PixelBuffer {
   drawLegs(buf, a, l, p);
   drawTorso(buf, a, l);
   drawSkirt(buf, a, l);
+  drawScarfTail(buf, a, l);
   const cup = drawArms(buf, a, l, p);
   drawHead(buf, a, l);
+  drawScarfCollar(buf, a, l);
   drawFace(buf, a, l, p);
   drawHairFront(buf, a, l);
   drawHat(buf, a, l);

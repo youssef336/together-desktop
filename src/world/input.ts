@@ -37,6 +37,8 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
   } | null = null;
   /** A drag needs the button actually held a moment — quick clicks never move things. */
   const isRealDrag = (e: PointerEvent, since: number) => (e.buttons & 1) === 1 && performance.now() - since > 90;
+  /** A snowball picked up from the snow (world/snow-toys.ts). */
+  let toyDrag: { stack: ReturnType<typeof w.toys.hitTest>; x: number; y: number; at: number; moved: boolean; last: number } | null = null;
   const hoverWaveAt = new Map<string, number>();
   const drags = new Map<string, number[]>();
 
@@ -52,6 +54,12 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
     menu.close();
     const actor = actorAt(e.clientX, e.clientY);
     if (w.mischief.pointerDown(actor)) return; // a tug on a stolen mouse, or catching a prankster
+    const toy = actor ? null : w.toys.hitTest(e.clientX, e.clientY);
+    if (toy) {
+      canvas.setPointerCapture(e.pointerId);
+      toyDrag = { stack: toy, x: e.clientX, y: e.clientY, at: performance.now(), moved: false, last: performance.now() };
+      return;
+    }
     if (!actor) {
       if (!w.scene.contains(e.clientX, e.clientY) && !w.scene.handleAt(e.clientX, e.clientY)) return;
       // Press inside the scene: a click uses the object under it; a drag moves the scene;
@@ -86,6 +94,20 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
       canvas.style.cursor = c === 'nw' || c === 'se' ? 'nwse-resize' : c ? 'nesw-resize' : '';
     }
     if (games.pointerMove(e.clientX, e.clientY)) return;
+    if (toyDrag) {
+      const now = performance.now();
+      if (!toyDrag.moved) {
+        if (Math.hypot(e.clientX - toyDrag.x, e.clientY - toyDrag.y) < DRAG_START_PX || !isRealDrag(e, toyDrag.at)) return;
+        toyDrag.moved = true;
+        void native.setCapture(true);
+        if (toyDrag.stack) w.toys.grab(toyDrag.stack, e.clientX, e.clientY);
+      }
+      w.toys.drag(e.clientX, e.clientY, (now - toyDrag.last) / 1000);
+      toyDrag.last = now;
+      w.renderer.dirty = true;
+      w.kick();
+      return;
+    }
     if (sceneDrag) {
       if (!sceneDrag.moved && (Math.hypot(e.clientX - sceneDrag.x, e.clientY - sceneDrag.y) < DRAG_START_PX || !isRealDrag(e, sceneDrag.at))) return;
       if (!sceneDrag.moved) {
@@ -139,6 +161,18 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
   });
 
   const release = (e: PointerEvent) => {
+    if (toyDrag) {
+      const d = toyDrag;
+      toyDrag = null;
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      if (d.moved) {
+        void native.setCapture(false);
+        w.toys.drop();
+      } else if (d.stack) w.toys.click(d.stack);
+      w.renderer.dirty = true;
+      w.kick();
+      return;
+    }
     if (sceneDrag) {
       const d = sceneDrag;
       sceneDrag = null;

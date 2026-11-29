@@ -75,11 +75,19 @@ export class Renderer {
         drawn.push(pad(sceneBox, 2));
         hits.push(sceneBox);
       }
+      // Snow and leaves on the floor of the screen (under everyone), then snowballs and snowmen.
+      const ground = world.weather.level === 'off' ? null : world.weather.drawGround(ctx, world.time);
+      if (ground) drawn.push(ground);
+      if (world.toys.any && !world.game) {
+        const toys = world.toys.draw(ctx, world.time);
+        drawn.push(...toys.boxes);
+        hits.push(...toys.hits);
+      }
       const actors = [...world.actors].filter((a) => !a.hidden).sort((a, b) => a.y - b.y);
       for (const a of actors) {
         const frame = a.animator.frame();
         const look = a.look !== 0 ? a.look : frame.pose.look;
-        drawn.push(pad(drawCharacter(ctx, a.character.appearance, frame, a.x, a.y, s, a.facing, { look }), 2));
+        drawn.push(pad(drawCharacter(ctx, world.lookOf(a), frame, a.x, a.y, s, a.facing, { look }), 2));
         hits.push(bodyBox(a.x, a.y - (frame.lift ?? 0) * s, s, frame.lie));
       }
       for (const t of world.projectiles.items) {
@@ -110,6 +118,7 @@ export class Renderer {
         ctx.restore();
         drawn.push(pad(box, 2));
       }
+      if (world.weather.flakes.length) drawn.push(...world.weather.drawAir(ctx, world.time));
       if (world.game?.draw) drawn.push(...world.game.draw(ctx));
       const bubbles: Box[] = [];
       // A bubble still shows from inside the dust cloud (the cursing has to be seen).
