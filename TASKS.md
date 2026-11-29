@@ -86,6 +86,12 @@ Legend: `[x]` done and verified · `[~]` done, not yet verified on every platfor
 - [x] Scenes page with live previews; tray → Scene; games still use the whole screen
 - [x] Tests: every scene paints in bounds with a footprint per object; spots resolve
 - [ ] Characters scale with the scene (option)
+- [x] Seasons: calendar / cycle / fixed, weather, seasonal clothes with a costume-change spin (v0.5)
+- [x] Winter: snow piling up, snowballs you can roll, stacking a snowman, snowball fights (v0.5)
+- [x] Autumn leaf piles; spring petals and butterflies (v0.5)
+- [ ] Animals that visit (dog, cat, pigeons…), befriend / adopt
+- [ ] The whip tool
+- [ ] Life path: proposal → wedding → baby
 - [ ] Seasonal scenes (Halloween, winter)
 
 ## Mischief

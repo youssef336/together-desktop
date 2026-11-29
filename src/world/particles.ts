@@ -70,6 +70,9 @@ const SPEC: Record<EffectKind, Spec> = {
   heartbreak: { bmp: 'heartbreak', every: 99, life: 1.8, vy: -8, spread: 0, once: true, size: [1.2, 1.2] },
   dizzy: { bmp: 'star', every: 99, life: 2.6, vy: 0, spread: 0, once: true, count: 3, orbit: true, size: [0.6, 0.7] },
   rose: { bmp: 'rose', every: 99, life: 3.2, vy: -2, spread: 0, once: true, vx: 0, size: [1.2, 1.2], sway: false },
+  // Seasons: a snowball bursting on someone, and the little whirl of a costume change.
+  snowpoof: { bmp: ['flake', 'flake', 'snowball'], every: 99, life: 1.1, vy: -22, spread: 8, once: true, vx: 30, count: 9, gravity: 40, size: [0.5, 0.9] },
+  swirl: { bmp: ['sparkle', 'star', 'sparkle'], every: 0.05, life: 0.7, vy: -16, spread: 22, vx: 30, count: 2, size: [0.6, 1.1] },
   // Made up: a fountain of hearts and stars rising from above them.
   love: {
     bmp: ['heart', 'heart', 'goldHeart', 'star', 'star', 'sparkle'],

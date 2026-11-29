@@ -73,6 +73,8 @@ export interface Appearance {
   jewelry: Jewelry;
   jewelryColor: string;
   detail: Detail;
+  /** Scarf colour; only the seasonal wardrobe sets it (domain/wardrobe.ts). Missing = no scarf. */
+  scarf?: string;
 }
 
 /** Curated swatches. The editor also offers a free colour picker, so these are shortcuts, not limits. */

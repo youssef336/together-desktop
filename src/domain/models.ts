@@ -1,5 +1,6 @@
 import type { Appearance } from './appearance';
 import type { MischiefPrefs } from './mischief';
+import { DEFAULT_SEASON_PREFS, type SeasonPrefs } from './season';
 import type { SpeechLang } from './speech';
 import type { Signature } from './templates';
 import type { ActivityId, Personality, Preferences } from './personality';
@@ -131,6 +132,8 @@ export interface WorldSettings {
   sceneY: number | null;
   /** Per-character mischief (grab the mouse, close a tab). Missing = off. See domain/mischief.ts. */
   mischief: Record<string, MischiefPrefs>;
+  /** Seasons: which one, weather, seasonal clothes (domain/season.ts). */
+  season: SeasonPrefs;
 }
 
 export const DEFAULT_SETTINGS: WorldSettings = {
@@ -156,6 +159,7 @@ export const DEFAULT_SETTINGS: WorldSettings = {
   sceneX: null,
   sceneY: null,
   mischief: {},
+  season: DEFAULT_SEASON_PREFS,
 };
 
 export interface WorldEvent {

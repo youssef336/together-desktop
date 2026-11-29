@@ -69,3 +69,22 @@ export function drawJewelry(buf: PixelBuffer, a: Appearance, l: Layout): void {
     buf.points([[12, 0], [15, 0], [13, 1], [14, 1]], c, 0, l.ty);
   }
 }
+
+/** Scarf tail hanging down the chest (under the arms). */
+export function drawScarfTail(buf: PixelBuffer, a: Appearance, l: Layout): void {
+  if (!a.scarf) return;
+  const c = a.scarf;
+  const x = l.torsoL + 2;
+  for (let k = 2; k <= 5; k++) buf.span(x, x + 1, l.ty + k, k === 4 ? shade(c, 0.35) : c);
+  buf.span(x, x + 1, l.ty + 6, shade(c, -0.2));
+}
+
+/** Scarf wrapped round the neck, just under the chin. */
+export function drawScarfCollar(buf: PixelBuffer, a: Appearance, l: Layout): void {
+  if (!a.scarf) return;
+  const c = a.scarf;
+  buf.span(l.torsoL, l.torsoR, l.ty, c);
+  buf.span(l.torsoL + 1, l.torsoR - 1, l.ty + 1, shade(c, -0.15));
+  buf.px(l.torsoL + 2, l.ty, shade(c, 0.35));
+  buf.px(l.torsoR - 2, l.ty, shade(c, 0.35));
+}

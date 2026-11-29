@@ -40,6 +40,7 @@ async function boot(): Promise<void> {
   window.addEventListener('resize', () => {
     w.renderer.resize();
     w.scene.layout(w.renderer.view);
+    w.configureWeather();
     w.clampAll();
     w.kick();
   });

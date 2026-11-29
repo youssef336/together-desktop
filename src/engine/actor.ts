@@ -1,10 +1,14 @@
 import type { Character } from '../domain/models';
+import type { Season } from '../domain/season';
 import { walkSpeed } from '../domain/personality';
 import { Animator } from './animator';
 import type { ClipId } from './clips';
 
-/** `mischief` = busy teasing you (world/mischief.ts moves them; free behaviour leaves them alone). */
-export type ActorMode = 'free' | 'activity' | 'dragged' | 'mischief';
+/**
+ * `mischief` = busy teasing you (world/mischief.ts moves them; free behaviour leaves them alone).
+ * `busy` = a small world chore (rolling a snowball, a costume change): moved by its owner.
+ */
+export type ActorMode = 'free' | 'activity' | 'dragged' | 'mischief' | 'busy';
 
 export interface Bubble {
   text: string;
@@ -28,6 +32,8 @@ export class Actor {
   hidden = false;
   /** World time (s) when the free behaviour may pick its next move. */
   nextThinkAt = 0;
+  /** Seasonal clothes they have on (null = their own look; undefined = not dressed yet). */
+  wearing: Season | null | undefined = undefined;
   /** Clip to hold after arriving (activities set it). */
   arriveClip: ClipId = 'idle';
 
@@ -70,7 +76,7 @@ export class Actor {
 
   /** Moves toward the target. `scale` converts sprite speed to screen px. Returns true if it moved. */
   move(dt: number, scale: number): boolean {
-    if (!this.target || this.mode === 'dragged' || this.mode === 'mischief') return false;
+    if (!this.target || this.mode === 'dragged' || this.mode === 'mischief' || this.mode === 'busy') return false;
     const dx = this.target.x - this.x;
     const dy = this.target.y - this.y;
     const dist = Math.hypot(dx, dy);

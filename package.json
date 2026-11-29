@@ -1,7 +1,7 @@
 {
   "name": "together-desktop",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.5.0",
   "type": "module",
   "description": "A little world for the two of you — a pixel couple living on your desktop.",
   "scripts": {
@@ -14,7 +14,8 @@
     "bundle": "tauri build",
     "sheet": "tsx tools/sprite-sheet.ts",
     "icons": "tsx tools/icons.ts && tauri icon src-tauri/icons/source.png",
-    "scenes": "tsx tools/scene-sheet.ts"
+    "scenes": "tsx tools/scene-sheet.ts",
+    "seasons": "tsx tools/season-sheet.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "5.3.0",
