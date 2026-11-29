@@ -53,6 +53,10 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
     if (w.game) return; // bubble games: the desktop under the characters stays as it is
     menu.close();
     const actor = actorAt(e.clientX, e.clientY);
+    if (!actor && w.closeness.starHit(e.clientX, e.clientY)) {
+      w.closeness.catchStar();
+      return;
+    }
     const animal = actor ? null : w.animals.hitTest(e.clientX, e.clientY);
     if (w.whip.on && (actor || animal)) {
       if (actor) w.whip.hitActor(actor, e.clientX, e.clientY);

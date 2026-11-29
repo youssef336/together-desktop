@@ -431,6 +431,7 @@ export class World implements Stage {
       this.screenFx.active ||
       this.fightHud.active ||
       this.mischief.active ||
+      this.closeness.star !== null ||
       this.seasons.active ||
       this.toys.active ||
       this.whip.active ||
@@ -483,7 +484,7 @@ export class World implements Stage {
     }
     this.updateMoods(dt);
     this.mischief.update(dt);
-    this.closeness.update(dt);
+    if (this.closeness.update(dt)) this.renderer.dirty = true;
     if (this.seasons.update(dt)) this.renderer.dirty = true;
     if (this.weather.level !== 'off' || this.weather.season !== this.season) {
       if (this.weather.season !== this.season) this.configureWeather();

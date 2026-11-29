@@ -21,7 +21,7 @@ import { can, FEED_GAIN, FOOD_LABEL, PLAY_GAIN, PLAY_LABEL, SPECIAL, UNLOCK, wai
 import { SPECIES } from '../pixel/animals';
 import { ANIMAL_LABEL } from '../domain/pets';
 import { OCCASION_LABEL, OCCASIONS } from '../domain/occasions';
-import { type Feature, FEATURE_LABEL, LEVEL_OF, MAX_LEVEL, progress } from '../domain/closeness';
+import { type Feature, FEATURE_LABEL, LEVEL_OF, MAX_LEVEL, progress, QUEST } from '../domain/closeness';
 
 const QUICK: ActivityId[] = ['hug', 'coffee', 'talk', 'dance'];
 const FULL: ActivityId[] = ['talk', 'hug', 'dance', 'walk', 'coffee', 'play', 'sit', 'sleep'];
@@ -104,6 +104,27 @@ export class ContextMenu {
         ? `⭐ Lv ${p.level} — everything is open ❤️`
         : `⭐ Lv ${p.level}  ·  ${p.xpIntoLevel}/${p.xpForLevel}  ·  next: ${p.next.map((f) => FEATURE_LABEL[f].en).join(', ')}`;
       el.append(bar, hint);
+      // 🐞 Developer glitch: three quick clicks on the bar = next level.
+      let taps: number[] = [];
+      bar.style.cursor = 'pointer';
+      bar.addEventListener('click', () => {
+        const now = performance.now();
+        taps = [...taps.filter((t) => now - t < 800), now];
+        if (taps.length >= 3) {
+          taps = [];
+          this.close();
+          w.closeness.cheat();
+        }
+      });
+      const d = w.closeness.daily;
+      if (d.quests.length) {
+        const qs = document.createElement('div');
+        qs.className = 'td-menu-hint';
+        qs.textContent = `📋 Today${d.streak > 1 ? ` (🔥${d.streak} days)` : ''}: ` + d.quests
+          .map((q) => `${d.done.includes(q) ? '✅' : '▫️'} ${QUEST[q].en} ${d.done.includes(q) ? '' : `${d.counts[q] ?? 0}/${QUEST[q].target}`}`)
+          .join(' · ');
+        el.append(qs);
+      }
     }
 
     const couple = w.actors.length === 2;
