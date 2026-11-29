@@ -52,9 +52,9 @@ async function boot(): Promise<void> {
     if (p?.from !== 'world') void w.load();
   });
   await on<ActivityId>(EVENTS.activity, (id) => {
-    if (!games.playing) w.startActivity(id);
+    if (!games.playing && w.closeness.check(id)) w.startActivity(id);
   });
-  await on<{ id: GameId; playerId?: string }>(EVENTS.game, (p) => games.start(p.id, p.playerId));
+  await on<{ id: GameId; playerId?: string }>(EVENTS.game, (p) => w.closeness.check(p.id) && games.start(p.id, p.playerId));
   await on<{ x: number; y: number }>(EVENTS.cursor, (c) => {
     w.mischief.onCursor(c.x, c.y);
     w.onCursor(c.x, c.y);

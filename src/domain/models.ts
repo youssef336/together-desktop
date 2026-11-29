@@ -8,6 +8,7 @@ import type { Species } from '../pixel/animals';
 import type { SpeechLang } from './speech';
 import type { Signature } from './templates';
 import type { ActivityId, Personality, Preferences } from './personality';
+import { type Daily, EMPTY_DAILY } from './closeness';
 
 export interface Character {
   id: string;
@@ -148,6 +149,10 @@ export interface WorldSettings {
   autoFights: boolean;
   /** Your trust bar with each kind of animal (domain/bond.ts). */
   bonds: Partial<Record<Species, Bond>>;
+  /** Your ⭐ closeness XP with the couple; levels unlock things (domain/closeness.ts). */
+  closeness: number;
+  /** Today's quests and your streak (domain/closeness.ts). */
+  daily: Daily;
 }
 
 export const DEFAULT_SETTINGS: WorldSettings = {
@@ -179,6 +184,8 @@ export const DEFAULT_SETTINGS: WorldSettings = {
   story: DEFAULT_STORY,
   bonds: {},
   autoFights: false,
+  closeness: 0,
+  daily: EMPTY_DAILY,
 };
 
 export interface WorldEvent {

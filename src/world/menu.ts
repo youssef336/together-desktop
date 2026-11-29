@@ -21,6 +21,7 @@ import { can, FEED_GAIN, FOOD_LABEL, PLAY_GAIN, PLAY_LABEL, SPECIAL, UNLOCK, wai
 import { SPECIES } from '../pixel/animals';
 import { ANIMAL_LABEL } from '../domain/pets';
 import { OCCASION_LABEL, OCCASIONS } from '../domain/occasions';
+import { type Feature, FEATURE_LABEL, LEVEL_OF, MAX_LEVEL, progress, QUEST } from '../domain/closeness';
 
 const QUICK: ActivityId[] = ['hug', 'coffee', 'talk', 'dance'];
 const FULL: ActivityId[] = ['talk', 'hug', 'dance', 'walk', 'coffee', 'play', 'sit', 'sleep'];
@@ -78,6 +79,53 @@ export class ContextMenu {
       el.appendChild(b);
     };
     const sep = () => el.appendChild(Object.assign(document.createElement('hr'), {}));
+    /** An item that stays 🔒 (greyed, with the level it opens at) until the ⭐ bar gets there. */
+    const gated = (feature: string, label: string, fn: () => void, opts: { checked?: boolean } = {}) => {
+      if (w.closeness.allowed(feature)) return item(label, fn, opts);
+      const f = feature as Feature;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.disabled = true;
+      b.textContent = `🔒 ${label.replace(/^\S+\s+/, '')}  (Lv ${LEVEL_OF[f]})`;
+      el.appendChild(b);
+    };
+    // Your ⭐ bar with them, right under their name.
+    {
+      const p = progress(w.closeness.xp);
+      const bar = document.createElement('div');
+      bar.className = 'td-trust td-star';
+      const fill = document.createElement('span');
+      fill.style.width = `${p.fill * 100}%`;
+      if (p.level >= MAX_LEVEL) fill.className = 'full';
+      bar.appendChild(fill);
+      const hint = document.createElement('div');
+      hint.className = 'td-menu-hint';
+      hint.textContent = p.level >= MAX_LEVEL
+        ? `⭐ Lv ${p.level} — everything is open ❤️`
+        : `⭐ Lv ${p.level}  ·  ${p.xpIntoLevel}/${p.xpForLevel}  ·  next: ${p.next.map((f) => FEATURE_LABEL[f].en).join(', ')}`;
+      el.append(bar, hint);
+      // 🐞 Developer glitch: three quick clicks on the bar = next level.
+      let taps: number[] = [];
+      bar.style.cursor = 'pointer';
+      bar.addEventListener('click', () => {
+        const now = performance.now();
+        taps = [...taps.filter((t) => now - t < 800), now];
+        if (taps.length >= 3) {
+          taps = [];
+          this.close();
+          w.closeness.cheat();
+        }
+      });
+      const d = w.closeness.daily;
+      if (d.quests.length) {
+        const qs = document.createElement('div');
+        qs.className = 'td-menu-hint';
+        qs.textContent = `📋 Today${d.streak > 1 ? ` (🔥${d.streak} days)` : ''}: ` + d.quests
+          .map((q) => `${d.done.includes(q) ? '✅' : '▫️'} ${QUEST[q].en} ${d.done.includes(q) ? '' : `${d.counts[q] ?? 0}/${QUEST[q].target}`}`)
+          .join(' · ');
+        el.append(qs);
+      }
+    }
 
     const couple = w.actors.length === 2;
     const sub = (label: string, build: () => void) => item(`${label} ▸`, () => {
@@ -87,33 +135,34 @@ export class ContextMenu {
       this.reposition(x, y);
     });
     item('💬  Talk to me', () => void this.talk?.ask(actor));
-    item(w.whip.on ? '🪢  Put the whip away (Esc)' : '🪢  Whip', () => w.whip.toggle());
+    gated('whip', w.whip.on ? '🪢  Put the whip away (Esc)' : '🪢  Whip', () => w.whip.toggle());
     sub('🎮  Play with me', () => {
       for (const id of GAME_IDS) {
         const g = GAMES[id];
         const best = w.settings.highScores[id];
-        item(`${g.emoji}  ${g.title}${best ? `  (best ${best})` : ''}`, () => this.games?.start(id, actor.id));
+        gated(id, `${g.emoji}  ${g.title}${best ? `  (best ${best})` : ''}`, () => this.games?.start(id, actor.id));
       }
     });
     sep();
     for (const id of kind === 'quick' ? QUICK : FULL) {
       if (!couple) break;
       const def = ACTIVITIES[id];
-      item(`${def.emoji}  ${def.label}`, () => w.startActivity(id, actor.id));
+      gated(id, `${def.emoji}  ${def.label}`, () => w.startActivity(id, actor.id));
     }
     // A fight always ends in making up (engine/fight.ts).
-    if (kind === 'full' && couple) item('😤  Pick a fight (then make up)', () => w.startActivity('fight', actor.id));
+    if (kind === 'full' && couple) gated('fight', '😤  Pick a fight (then make up)', () => w.startActivity('fight', actor.id));
     if (kind === 'full' && couple && w.story.story.stage !== 'parents') {
       const next = { dating: '💍  Propose now', engaged: '👰  The wedding, now', married: '🤰  Good news…', expecting: '👶  The baby is coming' }[w.story.story.stage];
-      item(next, () => w.story.playNext());
+      gated('story-now', next, () => w.story.playNext());
     }
-    if (couple && w.season === 'winter') item(`${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
-    if (couple && w.season === 'autumn') item(`${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
+    if (couple && w.season === 'winter') gated('season-fun', `${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
+    if (couple && w.season === 'autumn') gated('season-fun', `${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
     if (kind === 'full') {
       sep();
       for (const s of SOLO) item(s.label, () => actor.animator.play(s.clip, { force: true }));
       sep();
-      sub('😈  Mischief', () => {
+      if (!w.closeness.allowed('mischief')) gated('mischief', '😈  Mischief', () => {});
+      else sub('😈  Mischief', () => {
         const prefs = mischiefOf(w.settings, actor.id);
         const set = (patch: Partial<MischiefPrefs>) => this.setMischief(actor, { ...prefs, ...patch });
         item('Grab my mouse and run', () => set({ grab: !prefs.grab }), { checked: prefs.grab });
@@ -266,7 +315,14 @@ export class ContextMenu {
       item('👋 Let it go', () => void w.animals.release(a));
     }
     sep();
-    item(w.whip.on ? '🪢 Put the whip away' : '🪢 Whip', () => w.whip.toggle());
+    if (w.closeness.unlocked('whip')) item(w.whip.on ? '🪢 Put the whip away' : '🪢 Whip', () => w.whip.toggle());
+    else {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.disabled = true;
+      b.textContent = `🔒 Whip  (⭐ Lv ${LEVEL_OF.whip})`;
+      el.appendChild(b);
+    }
     el.hidden = false;
     this.reposition(x, y);
     this.onClose = () => w.animals.showBar(a, 3);

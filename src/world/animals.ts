@@ -664,6 +664,7 @@ export class Animals {
   private levelUp(a: Animal, before: Bond, after: Bond): void {
     const w = this.w;
     a.barUntil = w.time + 5;
+    if (after.trust > before.trust) w.closeness.gain('animal');
     const unlocked = (['play', 'call', 'trick', 'special'] as const).find((k) => !can(before, k) && can(after, k));
     if (!unlocked) return;
     w.effect('sparkle', a.x, a.y - this.s * 16, 1.2);

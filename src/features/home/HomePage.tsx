@@ -7,6 +7,8 @@ import { CharacterPreview } from '../../ui/CharacterPreview';
 import { Button, Card } from '../../ui/controls';
 import { GamesGrid } from '../activities/GamesGrid';
 import { WhoIsOut } from './WhoIsOut';
+import { ClosenessCard } from './ClosenessCard';
+import { allowed, isFeature, LEVEL_OF } from '../../domain/closeness';
 
 const STAGE_LABEL = { new: 'New relationship', comfortable: 'Comfortable', close: 'Close', affectionate: 'Affectionate', custom: 'Our own kind' };
 
@@ -82,6 +84,8 @@ export function HomePage() {
         </div>
       </Card>
 
+      <ClosenessCard />
+
       <Card>
         <h2 className="mb-1 font-pixel text-xl">Play with them</h2>
         <p className="mb-3 text-sm text-ink-soft">Games happen right on your desktop. Press Esc any time to stop.</p>
@@ -96,13 +100,17 @@ export function HomePage() {
               <button
                 key={id}
                 type="button"
+                disabled={!allowed(settings.closeness ?? 0, id)}
                 onClick={() => void useApp.getState().startActivity(id)}
-                className="flex flex-col items-center gap-1 rounded-xl border-2 border-line bg-card py-3 hover:border-rose hover:bg-rose-soft"
+                className="flex flex-col items-center gap-1 rounded-xl border-2 border-line bg-card py-3 hover:border-rose hover:bg-rose-soft disabled:opacity-45 disabled:hover:border-line disabled:hover:bg-card"
               >
                 <span className="text-2xl" aria-hidden>
-                  {ACTIVITIES[id].emoji}
+                  {allowed(settings.closeness ?? 0, id) ? ACTIVITIES[id].emoji : '🔒'}
                 </span>
-                <span className="text-sm">{ACTIVITIES[id].label}</span>
+                <span className="text-sm">
+                  {ACTIVITIES[id].label}
+                  {isFeature(id) && !allowed(settings.closeness ?? 0, id) ? ` · Lv ${LEVEL_OF[id]}` : ''}
+                </span>
               </button>
             ))}
           </div>
