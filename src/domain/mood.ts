@@ -18,7 +18,8 @@ export type MoodCause =
   | 'poked'
   | 'ignored'
   | 'fought'
-  | 'made-up';
+  | 'made-up'
+  | 'whipped';
 
 const DELTA: Record<MoodCause, number> = {
   'answer-kind': 12,
@@ -34,6 +35,7 @@ const DELTA: Record<MoodCause, number> = {
   // A fight stings a little; making up afterwards more than heals it.
   fought: -8,
   'made-up': 22,
+  whipped: -10,
 };
 
 export function clampMood(n: number): number {

@@ -86,11 +86,13 @@ export interface Appearance {
   mittens?: string;
   /** Tights colour (covers bare legs). */
   legwear?: string;
+  /** Expecting: how much the belly shows (domain/story.ts). */
+  belly?: 1 | 2 | 3;
 }
 
 export const TOP_PATTERNS = ['floral', 'dots', 'hawaii', 'belt'] as const;
 export type TopPattern = (typeof TOP_PATTERNS)[number];
-export const SEASON_HATS = ['pompom', 'earmuffs', 'flowers', 'straw', 'sunhat', 'beret'] as const;
+export const SEASON_HATS = ['pompom', 'earmuffs', 'flowers', 'straw', 'sunhat', 'beret', 'veil'] as const;
 export type SeasonHat = (typeof SEASON_HATS)[number];
 
 /** Curated swatches. The editor also offers a free colour picker, so these are shortcuts, not limits. */

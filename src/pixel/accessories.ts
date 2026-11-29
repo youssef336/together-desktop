@@ -136,6 +136,22 @@ export function drawSeasonHat(buf: PixelBuffer, a: Appearance, l: Layout): void 
       buf.px(19, y - 2, '#e8707f');
       buf.px(20, y - 2, '#f4a8c0');
       break;
+    case 'veil': {
+      // A tiara and a long veil falling behind the head to the shoulders.
+      const veil = '#fbf6ee';
+      const fold = '#e6e0ea';
+      for (let k = 0; k < 13; k++) {
+        buf.px(6, y + k, k % 3 === 0 ? fold : veil);
+        buf.px(7, y + k - 1, veil);
+        buf.px(20, y + k - 1, veil);
+        buf.px(21, y + k, k % 3 === 0 ? fold : veil);
+      }
+      buf.span(8, 19, y - 1, veil);
+      for (const x of [10, 13, 14, 17]) buf.px(x, y - 2, '#f2c94c');
+      buf.px(13, y - 3, '#bfe8ff');
+      buf.px(14, y - 3, '#bfe8ff');
+      break;
+    }
     case 'beret':
       buf.span(10, 19, y - 2, c);
       buf.span(8, 20, y - 1, c);
