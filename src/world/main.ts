@@ -30,6 +30,10 @@ async function boot(): Promise<void> {
   const games = new GameController(w, choice, menu);
   const talk = new Interactions(w, choice, games);
   menu.attach(games, talk);
+  w.animals.askToStay = (a, by) => talk.askToStay(a, by);
+  w.story.askChoice = (by, text, options) => talk.choose(by, text, options);
+  w.story.askText = (by, text, def) => talk.text(by, text, def);
+  window.addEventListener('keydown', (e) => e.key === 'Escape' && w.whip.on && w.whip.toggle(false));
   w.onRender = () => choice.place();
   wireInput(canvas, w, menu, games, talk);
   // While the pointer is over the world itself we know exactly where it is (mischief needs it).

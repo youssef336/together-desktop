@@ -8,6 +8,8 @@ import { EVENTS, send, world as native } from '../platform/bridge';
 import type { ChoiceBubble } from './choice';
 import type { GameController } from './games/controller';
 import type { World } from './runtime';
+import type { Animal } from './animals';
+import { ANIMAL_LABEL } from '../domain/pets';
 
 const IGNORED: Lines = { en: ['...okay, never mind. 😔', 'Hello? 👀', "I'll ask later..."], eg: ['...خلاص، ولا يهمك. 😔', 'ألو؟ 👀', 'هسأل بعدين...'] };
 const SOLO_CLIP = { coffee: 'cheer', hug: 'blush', dance: 'dance', sleep: 'sit', walk: 'happy', talk: 'talk' } as const;
@@ -87,6 +89,40 @@ export class Interactions {
   }
 
   /** Rename from the desktop: a bubble with a text field. */
+  /** A question with buttons in their bubble (their story asks things this way). */
+  async choose(by: Actor, text: string, options: { label: string; value: string }[]): Promise<string | null> {
+    if (this.w.game) return null;
+    if (this.choice.open) this.choice.close(null);
+    void native.focus();
+    return this.choice.ask(by, text, options, 30);
+  }
+
+  async text(by: Actor, text: string, def: string): Promise<string | null> {
+    if (this.choice.open) this.choice.close(null);
+    void native.focus();
+    return this.choice.askText(by, text, def);
+  }
+
+  /** A visitor made friends: may it stay? Yes → its name (or null). */
+  async askToStay(a: Animal, by: Actor): Promise<string | null> {
+    if (this.choice.open || this.w.game) return null;
+    const l = ANIMAL_LABEL[a.species];
+    by.animator.play('talk', { force: true, then: 'idle' });
+    void native.focus();
+    const yes = await this.choice.ask(by, L(`Can the ${l.en} stay with us? ${l.emoji}🥺`, `ينفع ${l.eg} يفضل معانا؟ ${l.emoji}🥺`), [
+      { label: L('Yes! ❤️', 'أيوه! ❤️'), value: 'y' },
+      { label: L('No', 'لأ'), value: 'n' },
+    ]);
+    if (yes !== 'y') return null;
+    const name = await this.choice.askText(by, L('What do we call it?', 'نسميه إيه؟'), a.species === 'cat' ? L('Mishmish', 'مشمش') : L('Bobby', 'بوبي'));
+    return name?.trim() || null;
+  }
+
+  async renameAnimal(a: Animal, by: Actor): Promise<void> {
+    const name = await this.choice.askText(by, L('New name?', 'اسمه الجديد؟'), a.pet?.name ?? '');
+    if (name?.trim()) await this.w.animals.rename(a, name.trim());
+  }
+
   async rename(actor: Actor): Promise<void> {
     const c = actor.character;
     if (isNameLocked(c)) return; // Bello and Malouka keep their names

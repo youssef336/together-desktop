@@ -160,6 +160,30 @@ function drawPattern(buf: PixelBuffer, a: Appearance, x0: number, x1: number, y0
   }
 }
 
+/** A round belly (expecting), drawn in front of the arms so it shows from the front. */
+export function drawBelly(buf: PixelBuffer, a: Appearance, l: Layout): void {
+  if (!a.belly) return;
+  const c = a.top === 'jacket' || a.top === 'coat' ? (a.innerColor ?? a.topColor) : a.topColor;
+  const hw = [0, 2.6, 3.6, 4.6][a.belly]!;
+  const top = l.ty + 3;
+  const bottom = l.ty + 7 + (a.belly >= 2 ? 1 : 0) + (a.belly === 3 ? 1 : 0);
+  const cy = (top + bottom) / 2;
+  const ry = (bottom - top) / 2 + 0.5;
+  const cx = 13.5;
+  for (let y = top; y <= bottom; y++) {
+    const k = (y - cy) / ry;
+    const half = hw * Math.sqrt(Math.max(0, 1 - k * k));
+    const x0 = Math.round(cx - half);
+    const x1 = Math.round(cx + half) - 1;
+    if (x1 < x0) continue;
+    buf.span(x0, x1, y, shade(c, 0.06));
+    buf.px(x0, y, shade(c, -0.25));
+    buf.px(x1, y, shade(c, -0.25));
+    if (y === bottom) buf.span(x0, x1, y, shade(c, -0.25));
+  }
+  buf.px(Math.round(cx - hw / 2), top + 1, shade(c, 0.4));
+}
+
 /** A coat's lower half, over the legs (and over the top of a skirt or dress under it). */
 export function drawCoatTail(buf: PixelBuffer, a: Appearance, l: Layout): void {
   if (a.top !== 'coat') return;

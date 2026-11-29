@@ -1,6 +1,8 @@
 import type { Appearance } from './appearance';
 import type { MischiefPrefs } from './mischief';
 import { DEFAULT_SEASON_PREFS, type SeasonPrefs } from './season';
+import type { PetRecord } from './pets';
+import { DEFAULT_STORY, type Story } from './story';
 import type { SpeechLang } from './speech';
 import type { Signature } from './templates';
 import type { ActivityId, Personality, Preferences } from './personality';
@@ -134,6 +136,12 @@ export interface WorldSettings {
   mischief: Record<string, MischiefPrefs>;
   /** Seasons: which one, weather, seasonal clothes (domain/season.ts). */
   season: SeasonPrefs;
+  /** Animals that visit now and then (dog, cat, pigeons…). */
+  animalsOn: boolean;
+  /** Animals they adopted (domain/pets.ts). */
+  pets: PetRecord[];
+  /** Their story: dating → engaged → married → expecting → parents (domain/story.ts). */
+  story: Story;
 }
 
 export const DEFAULT_SETTINGS: WorldSettings = {
@@ -160,6 +168,9 @@ export const DEFAULT_SETTINGS: WorldSettings = {
   sceneY: null,
   mischief: {},
   season: DEFAULT_SEASON_PREFS,
+  animalsOn: true,
+  pets: [],
+  story: DEFAULT_STORY,
 };
 
 export interface WorldEvent {

@@ -1,7 +1,7 @@
 import { currentSeason, type Season, type SeasonPrefs, seasonPrefsOf } from '../domain/season';
 import { L, type Lines, pick } from '../domain/speech';
 import type { Actor } from '../engine/actor';
-import { LEAF_JUMP, SNOWBALL_FIGHT } from '../engine/seasonal';
+import { BALLOON_FIGHT, LEAF_JUMP, SNOWBALL_FIGHT } from '../engine/seasonal';
 import type { World } from './runtime';
 
 /**
@@ -168,9 +168,46 @@ export class Seasons {
     }
     if (w.time >= this.momentAt && w.actors.length === 2 && free.length === 2) {
       this.momentAt = w.time + 200 + w.rnd() * 200;
+      if (this.season === 'summer' && w.rnd() < 0.6) return void w.startActivity(BALLOON_FIGHT.id, undefined, 'auto');
+      if (this.season === 'autumn' && w.rnd() < 0.4 && this.gust()) return;
       if (this.season === 'winter' && w.weather.snowDepth > 1.2 && w.rnd() < 0.7) w.startActivity(SNOWBALL_FIGHT.id, undefined, 'auto');
       else if (this.season === 'autumn' && w.weather.leafDepth > 1 && w.rnd() < 0.7) w.startActivity(LEAF_JUMP.id, undefined, 'auto');
     }
+  }
+
+  /** Autumn wind: a hat flies off, its owner runs after it. Returns false when nobody has a hat on. */
+  gust(): boolean {
+    const w = this.w;
+    const a = w.actors.find((x) => x.mode === 'free' && !!w.lookOf(x).seasonHat && w.lookOf(x).seasonHat !== 'veil');
+    if (!a) return false;
+    const { left, right } = w.bounds;
+    const dir = a.x < (left + right) / 2 ? 1 : -1;
+    w.story.hatless.add(a.id);
+    w.effect('dust', a.x, a.y - w.px(36), 0.4);
+    w.say(a, L('My hat! The wind! 🍃', 'البيريه! الهوا طيّرها! 🍃'));
+    a.animator.play('surprise', { force: true });
+    const land = Math.max(left + w.px(10), Math.min(right - w.px(10), a.x + dir * w.px(70 + w.rnd() * 50)));
+    const flight = 2.2;
+    w.props.add('hat', a.x, a.y - w.px(36), flight + 6, { vx: ((land - a.x) / flight) / (w.scale / 3), vy: -20, gravity: 26, floor: a.y });
+    for (let i = 0; i < 6; i++) window.setTimeout(() => w.weather.burstLeaves(a.x + dir * w.px(i * 12), w.rnd), i * 120);
+    a.mode = 'activity';
+    window.setTimeout(() => {
+      a.walkTo(land, a.y, { run: true, then: 'happy' });
+      const ms = (Math.abs(land - a.x) / (a.speed * 2.2 * (w.scale / 3))) * 1000 + 200;
+      window.setTimeout(() => {
+        const hat = w.props.items.find((p) => p.id === 'hat');
+        if (hat) w.props.remove(hat);
+        w.story.hatless.delete(a.id);
+        if (a.mode === 'activity') a.mode = 'free';
+        w.say(a, L('Got it! 😮‍💨', 'مسكتها! 😮‍💨'));
+        const other = w.actors.find((x) => x !== a);
+        if (other && other.mode === 'free') window.setTimeout(() => w.say(other, L('Hahaha 😂', 'هههههه 😂')), 700);
+        w.kick();
+      }, ms);
+      w.kick();
+    }, 900);
+    w.kick();
+    return true;
   }
 
   /** A short line when they first see deep snow (snowman hint). */

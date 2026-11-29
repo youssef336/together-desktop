@@ -108,3 +108,34 @@ export function seasonalLook(a: Appearance, season: Season | null): Appearance {
   }
   return hit;
 }
+
+/** The wedding: a dark suit and a white shirt, or a white dress with a veil and tiara. */
+export function weddingLook(a: Appearance): Appearance {
+  const base: Appearance = { ...a, ...CLEAR, glasses: a.glasses === 'sun' ? 'none' : a.glasses };
+  return styleOf(a) === 'pants'
+    ? { ...base, top: 'jacket', topColor: '#2f2b3a', innerColor: '#fbf6ee', bottom: 'pants', bottomColor: '#2f2b3a', shoes: 'sneakers', shoeColor: '#1f1b24' }
+    : { ...base, top: 'dress', topColor: '#fbf6ee', bottom: 'none', shoes: 'slippers', shoeColor: '#fbf6ee', seasonHat: 'veil', hatColor: '#fbf6ee' };
+}
+
+/** Special clothes for a moment of their story (null = the season's). */
+export type Special = 'wedding' | null;
+
+const extrasCache = new WeakMap<Appearance, Map<string, Appearance>>();
+
+/** What they wear now: the season's clothes (or the wedding's), and a belly when expecting. */
+export function lookFor(own: Appearance, season: Season | null, special: Special, belly: 0 | 1 | 2 | 3): Appearance {
+  const dressed = special === 'wedding' ? weddingLook(own) : seasonalLook(own, season);
+  if (!belly && special !== 'wedding') return dressed;
+  let m = extrasCache.get(own);
+  if (!m) {
+    m = new Map();
+    extrasCache.set(own, m);
+  }
+  const key = `${season}|${special}|${belly}`;
+  let hit = m.get(key);
+  if (!hit) {
+    hit = belly ? { ...dressed, belly } : dressed;
+    m.set(key, hit);
+  }
+  return hit;
+}

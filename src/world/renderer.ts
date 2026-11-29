@@ -83,12 +83,24 @@ export class Renderer {
         drawn.push(...toys.boxes);
         hits.push(...toys.hits);
       }
+      if (!world.game && world.occasions.current) drawn.push(...world.occasions.draw(ctx));
+      if (world.animals.any && !world.game) {
+        const zoo = world.animals.draw(ctx, this.view);
+        drawn.push(...zoo.boxes);
+        hits.push(...zoo.hits);
+      }
       const actors = [...world.actors].filter((a) => !a.hidden).sort((a, b) => a.y - b.y);
       for (const a of actors) {
         const frame = a.animator.frame();
         const look = a.look !== 0 ? a.look : frame.pose.look;
         drawn.push(pad(drawCharacter(ctx, world.lookOf(a), frame, a.x, a.y, s, a.facing, { look }), 2));
         hits.push(bodyBox(a.x, a.y - (frame.lift ?? 0) * s, s, frame.lie));
+      }
+      if (!world.game) {
+        const baby = world.story.baby.draw(ctx, this.view);
+        drawn.push(...baby.boxes);
+        hits.push(...baby.hits);
+        if (world.props.active) drawn.push(...world.props.draw(ctx, s));
       }
       for (const t of world.projectiles.items) {
         const img = bitmapCanvas(t.item);
@@ -119,6 +131,7 @@ export class Renderer {
         drawn.push(pad(box, 2));
       }
       if (world.weather.flakes.length) drawn.push(...world.weather.drawAir(ctx, world.time));
+      if (world.whip.active) drawn.push(...world.whip.draw(ctx));
       if (world.game?.draw) drawn.push(...world.game.draw(ctx));
       const bubbles: Box[] = [];
       // A bubble still shows from inside the dust cloud (the cursing has to be seen).

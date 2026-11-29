@@ -1,4 +1,4 @@
-import { L, pick } from '../domain/speech';
+import { L, type Lines, pick } from '../domain/speech';
 import type { Actor } from './actor';
 import { type ActivityDef, type Ctx, effect, faceEachOther, play, type Step, wait } from './activity';
 
@@ -32,8 +32,15 @@ const standOff = (gap: number): Step => {
   };
 };
 
-/** One throw: scoop up snow, wind up, throw. `hit` decides if it lands on the face or flies past. */
-const throwSnow = (who: 'initiator' | 'partner', hit: boolean): Step => {
+type Ammo = 'snowball' | 'balloon';
+
+const HIT_LINES: Record<Ammo, Lines> = {
+  snowball: { en: ['Brrr! 🥶', 'Cold cold cold!', 'Oh you did NOT!', 'In my face?! 😤'], eg: ['بررر! 🥶', 'ساقعة ساقعة!', 'لا لا لا ده كده كتير!', 'في وشي؟! 😤'] },
+  balloon: { en: ['I’m soaked! 💦', 'SPLASH! 😂', 'My hair!! 😱', 'Ahh, refreshing actually 😎'], eg: ['اتغرقت! 💦', 'طرطشت! 😂', 'شعري!! 😱', 'آه، منعشة الصراحة 😎'] },
+};
+
+/** One throw: scoop up snow (or grab a water balloon), wind up, throw. `hit` decides if it lands on the face or flies past. */
+const throwSnow = (who: 'initiator' | 'partner', hit: boolean, ammo: Ammo = 'snowball'): Step => {
   let t = 0;
   let thrown = false;
   let landed = false;
@@ -54,21 +61,22 @@ const throwSnow = (who: 'initiator' | 'partner', hit: boolean): Step => {
       t += dt;
       const [a, b] = pair(c);
       const st = c.stage;
+      if (ammo === 'balloon' && t < 0.1) a.animator.play('windup', { force: true, then: 'windup' });
       if (t > 0.7 && t < 0.8 && a.animator.clip !== 'windup') a.animator.play('windup', { force: true, then: 'windup' });
       if (!thrown && t >= 1.1) {
         thrown = true;
         a.animator.play('throw', { force: true, then: 'idle' });
         const from = { x: a.x + a.facing * st.px(8), y: a.y - st.px(30) };
         const to = hit ? { x: b.x, y: b.y - st.px(26) } : { x: b.x + (b.x > a.x ? 1 : -1) * st.px(30), y: b.y - st.px(10) };
-        st.toss?.({ item: 'snowball', from, to, seconds: FLIGHT, arc: 10, land: hit ? 'splat' : 'past', floor: b.y });
+        st.toss?.({ item: ammo, from, to, seconds: FLIGHT, arc: 10, land: hit ? 'splat' : 'past', floor: b.y });
         if (!hit) b.animator.play('duck', { force: true, then: 'idle' });
       }
       if (thrown && !landed && t >= 1.1 + FLIGHT) {
         landed = true;
         if (hit) {
-          st.effect('snowpoof', b.x, b.y - st.px(26), 0.1);
+          st.effect(ammo === 'balloon' ? 'splash' : 'snowpoof', b.x, b.y - st.px(26), 0.1);
           b.animator.play('hurt', { force: true, then: 'idle' });
-          st.say(b, pick({ en: ['Brrr! 🥶', 'Cold cold cold!', 'Oh you did NOT!', 'In my face?! 😤'], eg: ['بررر! 🥶', 'ساقعة ساقعة!', 'لا لا لا ده كده كتير!', 'في وشي؟! 😤'] }, st.rnd));
+          st.say(b, pick(HIT_LINES[ammo], st.rnd));
         } else {
           st.say(a, pick({ en: ['Missed! 😅', 'Hold still!', 'Next one…'], eg: ['جت جنبك! 😅', 'اثبت بقى!', 'الجاية بقى…'] }, st.rnd));
         }
@@ -162,4 +170,37 @@ export const LEAF_JUMP: ActivityDef = {
   },
 };
 
-export const SEASONAL_MOMENTS: ActivityDef[] = [SNOWBALL_FIGHT, LEAF_JUMP];
+/** Summer: water balloons. */
+export const BALLOON_FIGHT: ActivityDef = {
+  id: 'balloon-fight', label: 'Water balloon fight', emoji: '💦', cooldown: 240,
+  description: 'Too hot: they throw water balloons at each other.',
+  build: ({ stage }) => {
+    const rounds = 2 + Math.floor(stage.rnd() * 2);
+    const steps: Step[] = [
+      {
+        name: 'say',
+        update: ({ initiator, stage: st }) => {
+          st.say(initiator, pick({ en: ['Too hot! Water balloons! 💦', 'Catch! 🎈'], eg: ['حر! حرب بلالين مية! 💦', 'خد دي! 🎈'] }, st.rnd));
+          return true;
+        },
+      },
+      standOff(40),
+      faceEachOther(),
+    ];
+    for (let r = 0; r < rounds; r++) {
+      steps.push(throwSnow('initiator', stage.rnd() < 0.75, 'balloon'));
+      steps.push(throwSnow('partner', stage.rnd() < 0.75, 'balloon'));
+    }
+    steps.push(play('happy', 'happy', 0.1), {
+      name: 'laugh',
+      update: ({ initiator, partner, stage: st }) => {
+        st.say(partner, pick({ en: ['Hahaha, we’re soaked 😂', 'Again tomorrow? 💦'], eg: ['ههههه اتبلّينا 😂', 'بكرة تاني؟ 💦'] }, st.rnd));
+        st.effect('hearts', (initiator.x + partner.x) / 2, Math.min(initiator.y, partner.y) - st.px(38), 1.6);
+        return true;
+      },
+    }, wait(2));
+    return steps;
+  },
+};
+
+export const SEASONAL_MOMENTS: ActivityDef[] = [SNOWBALL_FIGHT, LEAF_JUMP, BALLOON_FIGHT];

@@ -53,7 +53,21 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
     if (w.game) return; // bubble games: the desktop under the characters stays as it is
     menu.close();
     const actor = actorAt(e.clientX, e.clientY);
+    const animal = actor ? null : w.animals.hitTest(e.clientX, e.clientY);
+    if (w.whip.on && (actor || animal)) {
+      if (actor) w.whip.hitActor(actor, e.clientX, e.clientY);
+      else if (animal) w.whip.hitAnimal(animal, e.clientX, e.clientY);
+      return;
+    }
     if (w.mischief.pointerDown(actor)) return; // a tug on a stolen mouse, or catching a prankster
+    if (animal) {
+      w.animals.click(animal);
+      return;
+    }
+    if (!actor && w.story.baby.hitTest(e.clientX, e.clientY)) {
+      w.story.baby.click();
+      return;
+    }
     const toy = actor ? null : w.toys.hitTest(e.clientX, e.clientY);
     if (toy) {
       canvas.setPointerCapture(e.pointerId);
@@ -225,7 +239,8 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
       return;
     }
     const timer = window.setTimeout(() => {
-      if (talk.shouldAsk()) void talk.ask(actor);
+      if (w.whip.sulking) w.whip.snub(actor);
+      else if (talk.shouldAsk()) void talk.ask(actor);
       else react(w, actor);
     }, DOUBLE_CLICK_MS);
     lastClick = { id: actor.id, at: now, timer };
@@ -239,6 +254,10 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
     const actor = actorAt(e.clientX, e.clientY);
     if (w.mischief.pointerDown(actor)) return;
     if (actor) menu.open(actor, e.clientX, e.clientY, 'full');
+    else {
+      const animal = w.animals.hitTest(e.clientX, e.clientY);
+      if (animal) menu.openAnimal(animal, e.clientX, e.clientY);
+    }
   });
 
   // Hover: the cursor position arrives from Rust (the window is click-through most of the time).

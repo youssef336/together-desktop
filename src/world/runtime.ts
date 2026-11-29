@@ -22,11 +22,15 @@ import { SceneLayer } from './scene-layer';
 import type { Placed } from '../scenes/scenes';
 import type { Appearance } from '../domain/appearance';
 import type { Season } from '../domain/season';
-import { seasonalLook } from '../domain/wardrobe';
 import { SEASONAL_MOMENTS } from '../engine/seasonal';
 import { Seasons } from './seasons';
 import { SnowToys } from './snow-toys';
 import { Weather } from './weather';
+import { Animals } from './animals';
+import { Whip } from './whip';
+import { Props } from './props';
+import { StoryDirector } from './story';
+import { Occasions } from './occasions';
 
 /**
  * The desktop world: owns the actors, the activity runner, the scheduler and the clock.
@@ -54,6 +58,16 @@ export class World implements Stage {
   /** Snowballs and snowmen. */
   readonly toys: SnowToys = new SnowToys(this);
   private snowHinted = false;
+  /** Visiting animals and adopted pets. */
+  readonly animals: Animals = new Animals(this);
+  /** Whip mode (world/whip.ts). */
+  readonly whip: Whip;
+  /** Rings, cakes, storks, mangoes, lanterns… */
+  readonly props = new Props();
+  /** Their story: proposal → wedding → baby (world/story.ts). */
+  readonly story: StoryDirector = new StoryDirector(this);
+  /** Ramadan, Eid, Valentine's, New Year. */
+  readonly occasions: Occasions = new Occasions(this);
   /** Opt-in pranks: grabbing the mouse, closing a tab (see world/mischief.ts). */
   readonly mischief: Mischief = new Mischief(this);
   readonly renderer: Renderer;
@@ -79,6 +93,7 @@ export class World implements Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new Renderer(canvas, this);
+    this.whip = new Whip(this, canvas);
   }
 
   // ── Stage ──────────────────────────────────────────────────────────────
@@ -149,7 +164,7 @@ export class World implements Stage {
   }
   /** What a character looks like right now (their own look in this season's clothes). */
   lookOf(actor: Actor): Appearance {
-    return seasonalLook(actor.character.appearance, actor.wearing ?? null);
+    return this.story.look(actor);
   }
   configureWeather(): void {
     const level = this.settings.season?.weather ?? 'full';
@@ -228,6 +243,8 @@ export class World implements Stage {
     this.clampAll();
     this.seasons.sync(settings.season);
     this.seasons.dressNew(this.actors);
+    this.animals.sync(settings.pets ?? []);
+    this.story.sync(settings.story);
     this.configureWeather();
     if (this.couple) this.scheduler.plan({ couple: this.couple, now: this.time });
     this.syncCursorFeed();
@@ -256,6 +273,7 @@ export class World implements Stage {
         const fresh = await store.getSettings();
         this.settings = { ...fresh, ...patch };
         setSpeechLang(this.settings.speech);
+        if (patch.story) this.story.sync(this.settings.story);
         if (patch.season || patch.lowPerformance !== undefined) {
           this.seasons.sync(this.settings.season);
           this.configureWeather();
@@ -316,6 +334,7 @@ export class World implements Stage {
     }
     const partner = initiator === a ? b : a;
     if (def.id === 'fight') this.lastFightAt = this.time;
+    this.story.onActivity(def.id);
     this.runner = new ActivityRunner(def, { initiator, partner, stage: this });
     this.runner.start();
     if (def.id in ACTIVITIES) {
@@ -329,6 +348,16 @@ export class World implements Stage {
     this.publishStatus();
     this.kick();
     return true;
+  }
+
+  /** Plays a scene of their story with set roles (world/story.ts). */
+  startScene(def: ActivityDef, initiator: Actor, partner: Actor): void {
+    this.mischief.abort();
+    this.runner?.finish();
+    this.runner = new ActivityRunner(def, { initiator, partner, stage: this });
+    this.runner.start();
+    this.publishStatus();
+    this.kick();
   }
 
   private autoActivity(): void {
@@ -399,6 +428,9 @@ export class World implements Stage {
       this.mischief.active ||
       this.seasons.active ||
       this.toys.active ||
+      this.whip.active ||
+      this.props.active ||
+      this.story.baby.active ||
       (this.runner !== null && this.runner.stepName.startsWith('walk'))
     );
   }
@@ -409,7 +441,8 @@ export class World implements Stage {
     if (this.paused) return 1;
     if (this.busy()) return low ? 1 / 15 : 1 / 30;
     // Falling snow and leaves: smooth enough at 15 fps, and cheap.
-    if (this.weather.active) return low ? 1 / 10 : 1 / 15;
+    if (this.weather.active || this.animals.active) return low ? 1 / 10 : 1 / 15;
+    if (this.animals.any) return Math.max(low ? 1 / 6 : 1 / 12, Math.min(0.25, ...this.actors.map((a) => a.animator.nextChangeIn())));
     const sceneTick = this.scene.active && this.scene.animated ? (low ? 0.25 : 0.125) : 0.5;
     const next = Math.min(...this.actors.map((a) => a.animator.nextChangeIn()), 0.5, sceneTick);
     return Math.max(low ? 1 / 6 : 1 / 12, next);
@@ -460,6 +493,16 @@ export class World implements Stage {
       this.seasons.snowHint();
     }
     if (!this.weather.bigSnow) this.snowHinted = false;
+    if (this.animals.any || this.settings.animalsOn) {
+      if (this.animals.update(dt)) this.renderer.dirty = true;
+    }
+    if (this.whip.active && this.whip.update(real)) this.renderer.dirty = true;
+    if (this.props.active) {
+      this.props.update(dt, this.scale);
+      this.renderer.dirty = true;
+    }
+    if (this.story.update(dt)) this.renderer.dirty = true;
+    if (this.occasions.update()) this.renderer.dirty = true;
     if (this.scene.tick(this.time)) this.renderer.dirty = true;
     if (this.scene.active) {
       // After sitting on the sofa or napping on the bed, hop back down to the floor.
