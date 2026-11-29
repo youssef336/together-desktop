@@ -341,6 +341,7 @@ function react(w: World, actor: Actor): void {
   }
   actor.nextThinkAt = w.time + 4;
   w.mood(actor, 'poked');
+  w.closeness.gain('poke', actor);
   void store.logEvent({ id: newId(), type: 'click', timestamp: Date.now(), characterIds: [actor.id], dialogue: kind });
   w.renderer.dirty = true;
   w.kick();

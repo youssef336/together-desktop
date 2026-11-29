@@ -148,6 +148,8 @@ export interface WorldSettings {
   autoFights: boolean;
   /** Your trust bar with each kind of animal (domain/bond.ts). */
   bonds: Partial<Record<Species, Bond>>;
+  /** Your ⭐ closeness XP with the couple; levels unlock things (domain/closeness.ts). */
+  closeness: number;
 }
 
 export const DEFAULT_SETTINGS: WorldSettings = {
@@ -179,6 +181,7 @@ export const DEFAULT_SETTINGS: WorldSettings = {
   story: DEFAULT_STORY,
   bonds: {},
   autoFights: false,
+  closeness: 0,
 };
 
 export interface WorldEvent {

@@ -5,6 +5,7 @@ import { useActiveCouple, useApp } from '../../stores/app-store';
 import { CharacterPreview } from '../../ui/CharacterPreview';
 import { Empty, Title } from '../../ui/controls';
 import { GamesGrid } from './GamesGrid';
+import { allowed, isFeature, LEVEL_OF } from '../../domain/closeness';
 
 /** The clip each card previews — the heart of the activity. */
 const PREVIEW: Record<ActivityId, ClipId> = {
@@ -21,6 +22,7 @@ const PREVIEW: Record<ActivityId, ClipId> = {
 export function ActivitiesPage() {
   const { couple, a, b } = useActiveCouple();
   const status = useApp((s) => s.status);
+  const xp = useApp((s) => s.settings.closeness ?? 0);
 
   return (
     <div>
@@ -34,12 +36,14 @@ export function ActivitiesPage() {
               const def = ACTIVITIES[id];
               const running = status.activity === id;
               const auto = couple.enabledActivities.includes(id);
+              const open = allowed(xp, id);
               return (
                 <li key={id}>
                   <button
                     type="button"
+                    disabled={!open}
                     onClick={() => void useApp.getState().startActivity(id)}
-                    className={`pixel-card flex w-full flex-col items-center p-4 text-center hover:border-rose ${running ? 'border-rose bg-rose-soft' : ''}`}
+                    className={`pixel-card flex w-full flex-col items-center p-4 text-center hover:border-rose disabled:opacity-45 ${running ? 'border-rose bg-rose-soft' : ''}`}
                   >
                     <div className="flex h-[176px] items-end justify-center gap-1">
                       <CharacterPreview appearance={a.appearance} clip={PREVIEW[id]} scale={4} facing={1} wide={id === 'sleep'} label={`${a.name} — ${def.label}`} />
@@ -50,7 +54,7 @@ export function ActivitiesPage() {
                     </p>
                     <p className="text-sm text-ink-soft">{def.description}</p>
                     <p className="mt-2 text-xs text-ink-soft">
-                      {running ? 'Happening now…' : auto ? 'Also happens on its own' : 'Only when you ask'}
+                      {!open && isFeature(id) ? `🔒 Opens at closeness Lv ${LEVEL_OF[id]}` : running ? 'Happening now…' : auto ? 'Also happens on its own' : 'Only when you ask'}
                     </p>
                   </button>
                 </li>
