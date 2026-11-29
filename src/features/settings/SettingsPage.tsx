@@ -4,6 +4,7 @@ import { useApp } from '../../stores/app-store';
 import { SPEECH_LABEL, SPEECH_LANGS } from '../../domain/speech';
 import { Button, Card, Chips, Label, Slider, Title, Toggle } from '../../ui/controls';
 import { MischiefCard } from './MischiefCard';
+import { SeasonsCard } from './SeasonsCard';
 
 export function SettingsPage() {
   const s = useApp((st) => st.settings);
@@ -68,6 +69,8 @@ export function SettingsPage() {
           </label>
         )}
       </Card>
+
+      <SeasonsCard />
 
       <MischiefCard />
 

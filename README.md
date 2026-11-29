@@ -8,6 +8,21 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 *Each row is a different character, each column a pose (idle, breathing, walking, waving, cheering, hugging, holding a cup, sipping, sitting, surprised). None of it is a static image: the art is generated from the character's parts, so every animation fits every design.*
 
+## New — 🌦 Seasons
+
+![Bello and Malouka in their own look, then dressed for winter, spring, summer and autumn](docs/seasons.png)
+
+The world has seasons now, and **their clothes change with them on their own** — a little spin in a whirl of sparkles, one after the other, and they come out dressed for the new season (Bello still looks like Bello in a sweater; a dress stays a dress). Their own look in the editor never changes.
+
+- **Which season** (Settings → *Seasons*, or right-click → More… → 🌦): the **real calendar** (northern or southern hemisphere), **change by itself** every 5 min … 1 day, or **always one** season.
+- **❄️ Winter**: beanies, scarves and boots. Snow falls in calm and heavy spells and **piles up on the floor of your screen**; their feet leave a path through it. They roll snowballs now and then — and you can too: **drag a snowball along the snow and it grows**. Drop a smaller ball on a bigger one to stack them; **three make a snowman**, and one of them walks over to give it a carrot nose, a scarf and a hat. Then they play with it: hug it, dance with it, talk to it… and now and then one knocks its head off with a snowball (the other is *not* amused). Drop or fling a snowball at one of them for a direct hit. **Snowball fights** start on their own (or right-click → ❄️).
+- **🍂 Autumn**: hoodies and a brown scarf, falling leaves that gather in drifts, and they **run and jump into the leaf pile** (right-click → 🍂).
+- **🌸 Spring**: petals on the wind, butterflies, a flower in long hair, achoo 🤧.
+- **☀️ Summer**: tees, shorts, slippers and sunglasses, motes of sunlight, the odd butterfly, sweat and *«حر موت 🥵»*.
+- They talk about the season now and then, and say something when it changes.
+- Out of season, the snow melts (snowmen too) and the leaves fade away. *Sweep the snow & leaves* is in the 🌦 menu.
+- **Light on your computer**: weather runs at 15 fps (10 in low-performance mode, where it is also lighter), never more than 90 flakes at once, the snow on the floor is drawn once and reused, and everything stops when they are paused or hidden. Weather can be set to *Light* or *Off*.
+
 ## New — 🗣 English or Egyptian
 
 Choose what they speak in their bubbles: **English** or **مصري** (Settings → *They speak*, or right-click → More… → 🗣). It covers everything they say: chats, the questions they ask you, games, mischief and fights. Your own lines stay as you wrote them; the rest of the app stays in English.
@@ -83,6 +98,7 @@ pnpm test         # engine + domain tests (vitest)
 pnpm typecheck
 pnpm dev          # UI only, in a browser (no desktop world; data in localStorage, clearly bannered)
 pnpm sheet        # re-render docs/sprites.png from the pixel composer
+pnpm seasons      # re-render docs/seasons.png (seasonal clothes)
 pnpm icons        # regenerate app + tray icons
 ```
 

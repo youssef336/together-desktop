@@ -134,11 +134,58 @@ export const BITMAPS = {
     rows: ['.oRo.', 'oRRRo', 'oRWRo', '.oRo.', '..G..', '.GG..', '..G.G', '..GG.', '..G..'],
     palette: { o: OUT, R: '#e04860', W: '#f4a3a3', G: '#6d8a6f' },
   },
+  // ── Seasons (world/weather.ts, world/snow-toys.ts) ──────────────────────
+  leafOrange: {
+    rows: ['..oo', '.oOo', 'oOOo', 'oOo.', 'oo..'],
+    palette: { o: '#8a4a22', O: '#e07b2e' },
+  },
+  leafRed: {
+    rows: ['oo..', 'oRo.', 'oRRo', '.oRo', '..oo'],
+    palette: { o: '#6e2a22', R: '#c8442f' },
+  },
+  leafYellow: {
+    rows: ['.oo.', 'oYYo', 'oYYo', '.oo.', '..o.'],
+    palette: { o: '#8a6a22', Y: '#f2c24c' },
+  },
+  petal: {
+    rows: ['.P', 'PW'],
+    palette: { P: '#f4a8c0', W: '#ffe4ec' },
+  },
+  butterflyUp: {
+    rows: ['B...B', 'BB.BB', 'BYoYB', '.BoB.', '..o..'],
+    palette: { B: '#6fa8e8', Y: '#f2c94c', o: OUT },
+  },
+  butterflyDown: {
+    rows: ['.....', '..o..', 'BYoYB', 'BBoBB', 'B...B'],
+    palette: { B: '#6fa8e8', Y: '#f2c94c', o: OUT },
+  },
+  sunMote: {
+    rows: ['.Y.', 'YWY', '.Y.'],
+    palette: { Y: '#f8d86a', W: '#fffbe6' },
+  },
+  flake: {
+    rows: ['.W.', 'WWW', '.W.'],
+    palette: { W: '#ffffff' },
+  },
+  flower: {
+    rows: ['.P.', 'PYP', '.P.', '.G.', 'GG.'],
+    palette: { P: '#f4a8c0', Y: '#f2c94c', G: '#6d8a6f' },
+  },
+  flowerBlue: {
+    rows: ['.B.', 'BYB', '.B.', '.G.', '.GG'],
+    palette: { B: '#8fb8e8', Y: '#fffbe6', G: '#6d8a6f' },
+  },
+  snowball: {
+    rows: ['.ooo.', 'oWWLo', 'oWWWo', 'oLWWo', '.ooo.'],
+    palette: { o: '#8ea6bf', W: '#ffffff', L: '#dce9f5' },
+  },
 } satisfies Record<string, Bitmap>;
 
 /** Things a character can throw in a fight (engine/fight.ts picks one, world/projectiles.ts flies it). */
 export const THROWABLES = ['slipper', 'pillow', 'tomato', 'book', 'remote', 'banana', 'pie', 'sock'] as const;
 export type Throwable = (typeof THROWABLES)[number];
+/** Anything that can fly through the air: fight throwables, and snowballs in winter. */
+export type Tossable = Throwable | 'snowball';
 
 export type BitmapId = keyof typeof BITMAPS;
 
