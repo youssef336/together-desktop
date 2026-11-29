@@ -169,6 +169,7 @@ export class SnowToys {
   /** Where the pile sits (null when there is none: winter needs snow on the ground). */
   sourceBox(): Box | null {
     if (this.w.game || this.w.scene.active || this.w.settings?.season?.weather === 'off') return null;
+    if (!this.w.closeness.unlocked('build')) return null;
     if (this.material === 'snow' && this.w.weather.snowDepth < 1) return null;
     const img = sourceCanvas(this.material);
     const s = this.s;
@@ -344,6 +345,7 @@ export class SnowToys {
     const w = this.w;
     this.rollAt = w.time + 45 + w.rnd() * 60;
     const m = this.material;
+    if (!w.closeness.unlocked('build')) return;
     if (m === 'snow' && w.weather.snowDepth < 2.4) return;
     if (this.stacks.length >= MAX_STACKS) return;
     if (this.stacks.filter((st) => st.balls.length < 3).length >= 3) return;
@@ -401,6 +403,7 @@ export class SnowToys {
     const w = this.w;
     const m = st.material;
     st.name = pick(NAMES[m], w.rnd);
+    w.closeness.gain('build');
     w.effect('sparkle', st.x, this.box(st).y, 1.2);
     const [a, b] = this.free();
     if (!a) {
@@ -429,7 +432,7 @@ export class SnowToys {
         st.wobble = 0.5;
         w.effect('sparkle', st.x, this.box(st).y, 1);
         w.say(finisher, pick(LINES.finish[m], w.rnd));
-        if (m === 'egg' && w.actors.length === 2) window.setTimeout(() => w.startActivity('sit', finisher.id), 2500);
+        if (m === 'egg' && w.actors.length === 2) window.setTimeout(() => w.startActivity('sit', finisher.id, 'auto'), 2500);
         w.kick();
       }, ms);
     }, 1800);

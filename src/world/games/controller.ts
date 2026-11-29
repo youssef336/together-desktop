@@ -126,6 +126,7 @@ export class GameController {
     const record = !isRps && score > best && score > 0;
     const youWonMatch = isRps && score >= 2;
     this.cleanup();
+    w.closeness.gain('game', player);
 
     if (player) {
       const theyWonRps = id === 'rps' && (game as unknown as { theirs: number }).theirs >= 2;

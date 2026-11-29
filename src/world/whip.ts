@@ -99,6 +99,7 @@ export class Whip {
   }
 
   toggle(on = !this.on): void {
+    if (on && !this.w.closeness.unlocked('whip')) return;
     this.on = on;
     this.canvas.style.cursor = on ? whipCursor() : '';
     const a = this.w.actors.find((x) => x.mode === 'free');
@@ -129,6 +130,7 @@ export class Whip {
     a.target = null;
     a.animator.play('hurt', { force: true, then: 'idle' });
     w.mood(a, 'whipped');
+    w.closeness.gain('whip');
     this.hits = [...this.hits.filter((t) => w.time - t < GRUDGE_WINDOW), w.time];
     if (this.hits.length >= GRUDGE_HITS) {
       this.hits = [];

@@ -28,6 +28,7 @@ import { SnowToys } from './snow-toys';
 import { Weather } from './weather';
 import { Animals } from './animals';
 import { Whip } from './whip';
+import { Closeness } from './closeness';
 import { Props } from './props';
 import { StoryDirector } from './story';
 import { Occasions } from './occasions';
@@ -62,6 +63,7 @@ export class World implements Stage {
   readonly animals: Animals = new Animals(this);
   /** Whip mode (world/whip.ts). */
   readonly whip: Whip;
+  readonly closeness: Closeness = new Closeness(this);
   /** Rings, cakes, storks, mangoes, lanterns… */
   readonly props = new Props();
   /** Their story: proposal → wedding → baby (world/story.ts). */
@@ -345,6 +347,7 @@ export class World implements Stage {
       });
     }
     if (source === 'user' && this.settings.paused) void this.patchSettings({ paused: false });
+    if (source === 'user' && def.id !== 'fight') this.closeness.gain('activity', initiator);
     this.publishStatus();
     this.kick();
     return true;
@@ -480,6 +483,7 @@ export class World implements Stage {
     }
     this.updateMoods(dt);
     this.mischief.update(dt);
+    this.closeness.update(dt);
     if (this.seasons.update(dt)) this.renderer.dirty = true;
     if (this.weather.level !== 'off' || this.weather.season !== this.season) {
       if (this.weather.season !== this.season) this.configureWeather();
