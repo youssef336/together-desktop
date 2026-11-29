@@ -8,6 +8,15 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 *Each row is a different character, each column a pose (idle, breathing, walking, waving, cheering, hugging, holding a cup, sipping, sitting, surprised). None of it is a static image: the art is generated from the character's parts, so every animation fits every design.*
 
+## New in v0.7 — earn their trust, build in every season
+
+- **🐾 A trust bar with every animal.** Right-click an animal: a ❤️ bar shows how much it trusts **you**. Fill it by **feeding** it (a bone, a fish, seeds, an acorn — only when it's hungry), then by **playing** with it (fetch for the dog, yarn for the cat, seeds for the pigeons, a sliding game for the penguin). Things unlock as it fills — 🎾 play at 20%, 📣 *come here* at 40%, ✨ a trick at 65% — and at **100% it listens to you**: its special move on one of them (the dog **bites**, the cat **scratches**, the pigeon **poops on their head** 💩, the penguin **slides into them and knocks them flat**, the squirrel **throws an acorn**), and you can **keep it**. The bar is kept for the next visit; the whip knocks it down.
+- **Build something every season, by hand.** A pile sits at the bottom-left of the screen — a snow heap ❄️, a beach bucket ☀️, a pumpkin patch 🍂, an egg nest 🌸. **Drag from it** to pull out a piece, **roll it along the ground** to make it bigger, and stack three: a **snowman** (as tall as they are), a **sandcastle** (with a flag), a **pumpkin tower** with a glowing carved face and a witch's hat, a **Sham el-Nessim egg basket** (then they sit down for a picnic).
+- **The baby looks like a baby** — a little face, a tuft of hair, a onesie (pink with a bow for a girl); it cries with real tears and sleeps after being rocked.
+- **The whip** looks like a whip now (a long tan lash and a dark handle), and sometimes they answer *«حاضر يا ريس. هشتغل أسرع. 😰»*.
+- **Fights only when you want**: they no longer pick fights on their own (Settings → *They pick fights on their own* brings it back).
+- The dog walks properly.
+
 ## New — 💍 Their story
 
 Every hug, coffee, dance, walk — and every making-up after a fight — adds **love**. With enough of it:
