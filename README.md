@@ -8,6 +8,27 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 *Each row is a different character, each column a pose (idle, breathing, walking, waving, cheering, hugging, holding a cup, sipping, sitting, surprised). None of it is a static image: the art is generated from the character's parts, so every animation fits every design.*
 
+## New in v0.8 — ⭐ get close to them
+
+Not everything is open on day one any more. A ⭐ bar (right-click either of them, or the Home page) fills as you spend time together: answering their questions, starting an activity, finishing a game, building a snowman / sandcastle / pumpkin tower / egg basket, feeding and playing with the animals, a few points just for keeping them on screen. The whip takes points away (never below the level you reached). Each level opens something new, with a little party when it does:
+
+| Lv | Opens |
+|---|---|
+| 1 | Talk, hug, coffee, Coffee Catch |
+| 2 | Dancing, walks, Heart Pop |
+| 3 | Building (the season pile appears) |
+| 4 | Copy Me, Rock Paper Scissors, playing / sitting / napping together |
+| 5 | Season fights (snowballs, leaves, balloons), picking a fight |
+| 6 | The whip |
+| 7 | Mischief |
+| 8 | Skipping ahead in their story |
+
+The fast way up: ⭐ stars float over them every couple of minutes (click one: +8, a gold one +25), three daily quests (+30 each, +40 for all three) and a bonus for coming back day after day.
+
+🐞 Developer glitch: right-click either of them and click the ⭐ bar three times quickly = next level. On the Home page, click the "How close you are" title five times = everything open (five more = back to Lv 1).
+
+Locked items stay visible with a 🔒 and the level they open at, so there's always something to look forward to. Their story, the animals and the seasons keep living on their own whatever your level.
+
 ## New in v0.7 — earn their trust, build in every season
 
 - **🐾 A trust bar with every animal.** Right-click an animal: a ❤️ bar shows how much it trusts **you**. Fill it by **feeding** it (a bone, a fish, seeds, an acorn — only when it's hungry), then by **playing** with it (fetch for the dog, yarn for the cat, seeds for the pigeons, a sliding game for the penguin). Things unlock as it fills — 🎾 play at 20%, 📣 *come here* at 40%, ✨ a trick at 65% — and at **100% it listens to you**: its special move on one of them (the dog **bites**, the cat **scratches**, the pigeon **poops on their head** 💩, the penguin **slides into them and knocks them flat**, the squirrel **throws an acorn**), and you can **keep it**. The bar is kept for the next visit; the whip knocks it down.

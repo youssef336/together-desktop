@@ -59,6 +59,7 @@ export class Interactions {
       w.kick();
       return;
     }
+    w.closeness.gain('talk', actor);
     const option = q.options[Number(answer)]!;
     const r = option.reaction;
     actor.animator.play(r.clip, { force: true });
@@ -75,9 +76,10 @@ export class Interactions {
     if (f) {
       window.setTimeout(() => {
         if (w.game) return;
-        if (f.kind === 'game') this.games.start(f.id, actor.id);
-        else if (f.kind === 'activity') {
-          if (partner) w.startActivity(f.id, actor.id);
+        if (f.kind === 'game') {
+          if (w.closeness.check(f.id)) this.games.start(f.id, actor.id);
+        } else if (f.kind === 'activity') {
+          if (partner && w.closeness.check(f.id)) w.startActivity(f.id, actor.id);
           else actor.animator.play(SOLO_CLIP[f.id], { force: true });
         } else if (f.kind === 'partner-hug' && partner && partner.mode === 'free') {
           w.say(partner, L('Hey! Be nice 😠', 'إيه ده! اتلم 😠'));

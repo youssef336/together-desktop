@@ -101,6 +101,11 @@ export class Renderer {
         drawn.push(...baby.boxes);
         hits.push(...baby.hits);
         if (world.props.active) drawn.push(...world.props.draw(ctx, s));
+        if (world.closeness.star) {
+          drawn.push(...world.closeness.drawStar(ctx));
+          const hb = world.closeness.hitBox;
+          if (hb) hits.push(hb);
+        }
       }
       for (const t of world.projectiles.items) {
         const img = bitmapCanvas(t.item);
