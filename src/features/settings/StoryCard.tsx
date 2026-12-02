@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ANIMAL_LABEL } from '../../domain/pets';
-import { DEFAULT_STORY, progress, SPEED_LABEL, STAGE_LABEL, STORY_SPEEDS, type Story, storyOf } from '../../domain/story';
+import { AGE_LABEL, babyAge, DEFAULT_STORY, growUp, nextAge, progress, SPEED_LABEL, STAGE_LABEL, STORY_SPEEDS, type Story, storyOf } from '../../domain/story';
 import { useApp } from '../../stores/app-store';
 import { Button, Card, Chips, Label, Toggle } from '../../ui/controls';
 
@@ -10,7 +10,10 @@ const NEXT: Record<Story['stage'], string | null> = {
   married: '🤰 Good news now',
   expecting: '👶 The baby comes now',
   parents: null,
+  divorced: '💞 Get back together now',
 };
+
+const CUSTODY: Record<string, string> = { mum: 'lives with mum', dad: 'lives with dad', both: 'a week with each' };
 
 /** Their story (proposal → wedding → baby) and the animals that visit. */
 export function StoryCard() {
@@ -20,6 +23,8 @@ export function StoryCard() {
   const [confirmReset, setConfirmReset] = useState(false);
   const set = (patch: Partial<Story>) => void save({ story: { ...story, ...patch } });
   const pct = Math.round(progress(story) * 100);
+  const age = babyAge(story);
+  const next = nextAge(story);
   const pets = s.pets ?? [];
 
   return (
@@ -41,14 +46,18 @@ export function StoryCard() {
           {story.babyName && (
             <div className="text-sm">
               Baby: <b>{story.babyName}</b> {story.babyKind === 'girl' ? '💗' : '💙'}
+              {age !== 'none' && <> · {AGE_LABEL[age]}</>}
+              {story.childAway && <> · away from home</>}
+              {story.stage === 'divorced' && story.custody && <> · {CUSTODY[story.custody]}</>}
             </div>
           )}
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-sunk">
             <div className="h-full bg-rose" style={{ width: `${pct}%` }} />
           </div>
-          <div className="mt-1 text-xs text-ink-soft">{story.stage === 'parents' ? `Growing up: ${pct}%` : `Next step: ${pct}%`}</div>
+          <div className="mt-1 text-xs text-ink-soft">{story.stage === 'parents' ? `Growing up: ${pct}%` : story.stage === 'divorced' ? `Back together: ${pct}%` : `Next step: ${pct}%`}</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {NEXT[story.stage] && <Button onClick={() => set({ forceNext: true, enabled: true })}>{NEXT[story.stage]}</Button>}
+            {next && !story.childAway && <Button onClick={() => set({ childBornAt: growUp(story).childBornAt })}>🎂 Grow up now → {AGE_LABEL[next]}</Button>}
             {confirmReset ? (
               <>
                 <Button onClick={() => setConfirmReset(false)}>Cancel</Button>

@@ -8,6 +8,20 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 *Each row is a different character, each column a pose (idle, breathing, walking, waving, cheering, hugging, holding a cup, sipping, sitting, surprised). None of it is a static image: the art is generated from the character's parts, so every animation fits every design.*
 
+## New in v0.9 — 👨‍👩‍👦 family life
+
+- **Play with your child at every age.** Right-click either parent → **👶 your child's name ▸**. The parent you clicked does it:
+  - **Baby**: 🍼 feed (then a burp), 🎶 a lullaby (*«نام نام يا حبيبي نام»*, the baby falls asleep), 🙈 peekaboo, 🤲 hold the baby.
+  - **Toddler**: ⚽ play ball, 🚀 up in the air (three times, *«طيارة!»*), 🤭 tickle, 🙈 hide and seek (they really hide, then *BOO!*).
+  - **Child**: 🏃 a race to the edge of the screen, 📚 homework (*"7 × 8?"*), ⚽ ball, ✋ high five.
+  - **Teenager**: 💸 pocket money (*«٢٠؟! دي ما تجيبش حاجة 🙄»*), 🎮 video games (*"GG, noob"*), 🗣 a talk about grades, ✋ high five.
+  - **Grown up**: ☕ coffee, 🤗 a big hug, 💍 *«إمتى نفرح بيك؟»*.
+- **🎂 Grow up now**: one click and the child is the next age (toddler → child → teen → grown up), with a birthday cake. You'll find it in the same menu and in Settings → Their story.
+- **🧳 Send them away / 🏠 bring them home**: to grandma's (baby to child), to summer camp (teenager), or moving out (grown up). They say bye and walk off the screen; the house gets quiet and the parents say they miss them. They run back in when you bring them home.
+- **💔 Divorce** (or calling off an engagement), with an *are you sure?* first. *«إنتي طالق!»* or *«طلّقني!»*, depending on who you right-clicked; each goes to their own side of the screen. With a child, you choose **who the child lives with** (mum, dad, or a week each). Divorced, they do nothing together on their own; only a talk, a coffee, a walk or a game when you ask. Each one brings them a little closer, and when the bar fills they **get back together** (a ring again, *«نرجع لبعض؟»*). The child cheers. **💞 Get back together** does it now.
+- **🪢 The whip cursor shows at once**, over the whole screen, as soon as you take it out; you don't have to hit anyone first. A click on nothing cracks it in the air. Esc, right-click or the ✕ bar at the top puts it away (the desktop is yours again).
+- **The right-click menu scrolls** when it's taller than the screen; the name stays at the top.
+
 ## New in v0.8 — ⭐ get close to them
 
 Not everything is open on day one any more. A ⭐ bar (right-click either of them, or the Home page) fills as you spend time together: answering their questions, starting an activity, finishing a game, building a snowman / sandcastle / pumpkin tower / egg basket, feeding and playing with the animals, a few points just for keeping them on screen. The whip takes points away (never below the level you reached). Each level opens something new, with a little party when it does:

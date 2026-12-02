@@ -58,9 +58,10 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
       return;
     }
     const animal = actor ? null : w.animals.hitTest(e.clientX, e.clientY);
-    if (w.whip.on && (actor || animal)) {
+    if (w.whip.on) {
       if (actor) w.whip.hitActor(actor, e.clientX, e.clientY);
       else if (animal) w.whip.hitAnimal(animal, e.clientX, e.clientY);
+      else if (!w.story.baby.hitTest(e.clientX, e.clientY)) w.whip.swing(e.clientX, e.clientY);
       return;
     }
     if (w.mischief.pointerDown(actor)) return; // a tug on a stolen mouse, or catching a prankster
@@ -271,6 +272,7 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
     else {
       const animal = w.animals.hitTest(e.clientX, e.clientY);
       if (animal) menu.openAnimal(animal, e.clientX, e.clientY);
+      else if (w.whip.on) w.whip.toggle(false);
     }
   });
 

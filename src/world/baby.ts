@@ -41,7 +41,128 @@ export class Baby {
   }
 
   get active(): boolean {
-    return this.age !== 'none' && this.age !== 'infant' && this.target !== null;
+    if (this.age === 'none' || this.age === 'infant') return false;
+    return this.target !== null || this.w.time - this.airAt < AIR_S || this.hideUntil > 0;
+  }
+
+  /** Hide and seek: not drawn until this world time. */
+  hideUntil = 0;
+  /** Thrown up in the air: from this world time, for AIR_S seconds. */
+  airAt = -99;
+
+  /** Where the child is (the bundle, or their feet). */
+  where(): { x: number; y: number } | null {
+    if (this.age === 'none' || this.away) return null;
+    return this.age === 'infant' ? this.bundleAt() : { x: this.x, y: this.y };
+  }
+
+  /** Lullaby: asleep for a while. Peekaboo / feeding: calm and happy. */
+  soothe(sleepSeconds: number): void {
+    this.cryUntil = 0;
+    this.sleepUntil = this.w.time + sleepSeconds;
+    this.cryAt = Math.max(this.cryAt, this.w.time + 180);
+    this.w.kick();
+  }
+
+  /** Hand the bundle to someone (not when the court said otherwise). */
+  handTo(a: Actor): boolean {
+    if (this.home()) return false;
+    this.holder = a;
+    this.handAt = this.w.time + 240;
+    return true;
+  }
+
+  /** Walk to a spot (toddler and up). */
+  goTo(x: number, thinkPause = 6): void {
+    this.target = x;
+    this.thinkAt = this.w.time + thinkPause;
+    this.w.kick();
+  }
+
+  /** Walking off the screen (to grandma's, to camp, moving out). */
+  leaving = false;
+  private onGone: (() => void) | null = null;
+
+  private get away(): boolean {
+    return this.story.story.childAway && !this.leaving;
+  }
+
+  /** Divorced: the parent the child lives with (null = both, or not divorced). */
+  private home(): Actor | null {
+    const s = this.story.story;
+    if (s.stage !== 'divorced' || !s.custody || s.custody === 'both') return null;
+    const r = this.story.roles();
+    const h = s.custody === 'mum' ? r?.bride : r?.groom;
+    return h && this.w.actors.includes(h) ? h : null;
+  }
+
+  private edgeNear(x: number): number {
+    const { left, right } = this.w.bounds;
+    return x < (left + right) / 2 ? left - this.w.px(30) : right + this.w.px(30);
+  }
+
+  /** Says bye and goes (a baby is carried off by the parent holding it — then it's simply gone). */
+  leave(onGone: () => void): void {
+    const w = this.w;
+    const age = this.age;
+    if (age === 'none') return;
+    const line = AWAY_BYE[age];
+    if (age === 'infant') {
+      const h = this.holder;
+      if (h) {
+        w.say(h, L('Off to grandma’s for a bit 👵', 'هيقعد عند تيتة شوية 👵'));
+        w.effect('sparkle', h.x, h.y - w.px(26), 1.2);
+      }
+      this.bubble = null;
+      onGone();
+      w.kick();
+      return;
+    }
+    this.say(L(line.en, line.eg));
+    this.leaving = true;
+    this.onGone = onGone;
+    this.target = this.edgeNear(this.x);
+    this.thinkAt = w.time + 999;
+    for (const p of w.actors.filter((a) => a.mode === 'free')) {
+      p.faceTowards({ x: this.x } as Actor);
+      p.animator.play('wave', { force: true });
+    }
+    w.kick();
+  }
+
+  /** Back home: runs in from the side to a parent; hearts all round. */
+  arrive(): void {
+    const w = this.w;
+    const age = this.age;
+    if (age === 'none') return;
+    const parents = w.actors;
+    const to = this.home() ?? this.story.roles()?.bride ?? parents[0];
+    if (age === 'infant') {
+      if (to) {
+        this.holder = to;
+        to.animator.play('rock', { force: true, then: 'rock' });
+        w.say(to, L('Welcome home, little one 🥹', 'نورت البيت يا صغنن 🥹'));
+        w.effect('hearts', to.x, to.y - w.px(34), 1.5);
+      }
+      w.kick();
+      return;
+    }
+    if (!to) return;
+    this.x = this.edgeNear(to.x);
+    this.y = to.y;
+    this.target = to.x - Math.sign(to.x - this.x) * w.px(12);
+    this.thinkAt = w.time + 6;
+    const line = AWAY_HELLO[age];
+    this.say(L(line.en, line.eg));
+    window.setTimeout(() => {
+      for (const p of w.actors) {
+        p.faceTowards({ x: this.x } as Actor);
+        p.animator.play('cheer', { force: true });
+        w.effect('hearts', p.x, p.y - w.px(36), 1.5);
+      }
+      w.kick();
+    }, 1200);
+    w.kick();
   }
 
   /** Pixel scale per age: little ones are drawn a size smaller. */
@@ -89,7 +210,7 @@ export class Baby {
     this.bubble = null;
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     this.bubble = { text, ttl: 2.5 };
     this.w.kick();
   }
@@ -101,7 +222,17 @@ export class Baby {
       this.holder = null;
       return false;
     }
-    let changed = false;
+    if (this.away) {
+      this.lastAge = age;
+      this.bubble = null;
+      this.target = null;
+      return false;
+    }
+    let changed = this.w.time - this.airAt < AIR_S + 0.1;
+    if (this.hideUntil && w.time >= this.hideUntil) {
+      this.hideUntil = 0;
+      changed = true;
+    }
     if (this.lastAge !== null && this.lastAge !== age && this.lastAge !== 'none' && age !== 'infant') this.birthday(age);
     this.lastAge = age;
     if (this.bubble) {
@@ -112,7 +243,8 @@ export class Baby {
     const roles = this.story.roles();
     const parents = w.actors;
     if (age === 'infant') {
-      if (!this.holder || !parents.includes(this.holder)) this.holder = roles?.bride ?? parents[0] ?? null;
+      const home = this.home();
+      if (!this.holder || !parents.includes(this.holder) || (home && this.holder !== home)) this.holder = home ?? roles?.bride ?? parents[0] ?? null;
       const h = this.holder;
       if (!h) return changed;
       if (w.time >= this.cryAt && h.mode === 'free') {
@@ -131,7 +263,7 @@ export class Baby {
         changed = true;
       }
       const other = parents.find((p) => p !== h);
-      if (w.time >= this.handAt && other && h.mode === 'free' && other.mode === 'free' && !w.runner) {
+      if (w.time >= this.handAt && !home && other && h.mode === 'free' && other.mode === 'free' && !w.runner) {
         this.handAt = w.time + 200 + w.rnd() * 200;
         w.say(h, pick({ en: ['Your turn 😮‍💨', 'Hold the baby for a bit?'], eg: ['شيله شوية 😮‍💨', 'خد البيبي شوية؟'] }, w.rnd));
         other.walkTo(h.x + (other.x < h.x ? -1 : 1) * w.px(12), h.y, { then: 'rock' });
@@ -147,7 +279,8 @@ export class Baby {
       return changed;
     }
     // Toddler and up: walks after a parent (a grown-up a little further off).
-    const follow = this.holder && parents.includes(this.holder) ? this.holder : (roles?.bride ?? parents[0]);
+    const home = this.home();
+    const follow = home ?? (this.holder && parents.includes(this.holder) ? this.holder : (roles?.bride ?? parents[0]));
     if (!follow) return changed;
     if (this.x === 0) {
       this.x = follow.x - w.px(14);
@@ -161,18 +294,26 @@ export class Baby {
       if (Math.abs(gap) > w.px(far)) this.target = follow.x - Math.sign(gap) * w.px(far * 0.6);
       else if (w.rnd() < 0.3) this.target = this.x + (w.rnd() - 0.5) * w.px(age === 'adult' ? 80 : 40);
       if (w.rnd() < 0.08) this.say(pick(CHATTER[age], w.rnd));
-      if (w.rnd() < 0.1 && parents.length === 2) this.holder = parents.find((p) => p !== this.holder) ?? this.holder;
+      if (w.rnd() < 0.1 && !home && parents.length === 2) this.holder = parents.find((p) => p !== this.holder) ?? this.holder;
     }
     if (this.target !== null) {
       const { left, right } = w.bounds;
-      this.target = Math.max(left, Math.min(right, this.target));
+      if (!this.leaving) this.target = Math.max(left, Math.min(right, this.target));
       const dx = this.target - this.x;
-      const stepPx = (age === 'toddler' ? 16 : age === 'child' ? 24 : 28) * (w.scale / 3) * dt;
+      const run = this.leaving || this.x < left || this.x > right ? 1.6 : 1;
+      const stepPx = (age === 'toddler' ? 16 : age === 'child' ? 24 : 28) * run * (w.scale / 3) * dt;
       if (this.animator.clip !== 'walk') this.animator.play('walk', { force: true, speed: 1.2 });
       if (Math.abs(dx) <= stepPx) {
         this.x = this.target;
         this.target = null;
         this.animator.play('idle', { force: true });
+        if (this.leaving) {
+          this.leaving = false;
+          this.thinkAt = w.time + 3;
+          const done = this.onGone;
+          this.onGone = null;
+          done?.();
+        }
       } else {
         this.facing = dx > 0 ? 1 : -1;
         this.x += Math.sign(dx) * stepPx;
@@ -225,7 +366,7 @@ export class Baby {
     return look;
   }
 
-  private bundleAt(): { x: number; y: number } | null {
+  bundleAt(): { x: number; y: number } | null {
     const h = this.holder;
     if (!h || h.hidden) return null;
     const f = h.animator.frame();
@@ -238,6 +379,7 @@ export class Baby {
     const hits: HitRect[] = [];
     const s = this.w.scale;
     let head: { x: number; top: number; feet: number } | null = null;
+    if (this.away || this.w.time < this.hideUntil) return { boxes, hits };
     if (this.age === 'infant') {
       const at = this.bundleAt();
       if (!at) return { boxes, hits };
@@ -262,7 +404,9 @@ export class Baby {
       head = { x: at.x, top: b.y, feet: at.y };
     } else if (this.age !== 'none') {
       const ps = this.scaleFor(this.age);
-      const box = drawCharacter(ctx, this.look(this.age), this.animator.frame(), this.x, this.y, ps, this.facing);
+      const air = (this.w.time - this.airAt) / AIR_S;
+      const up = air >= 0 && air < 1 ? Math.sin(air * Math.PI) * 22 * ps : 0;
+      const box = drawCharacter(ctx, this.look(this.age), this.animator.frame(), this.x, this.y - up, ps, this.facing);
       boxes.push({ x: box.x - 2, y: box.y - 2, w: box.w + 4, h: box.h + 4 });
       const hit = { x: this.x - 7 * ps, y: this.y - 28 * ps, w: 14 * ps, h: 28 * ps };
       hits.push(hit);
@@ -277,6 +421,7 @@ export class Baby {
 
   hitTest(x: number, y: number): boolean {
     const s = this.w.scale;
+    if (this.away || this.w.time < this.hideUntil) return false;
     if (this.age === 'infant') {
       const at = this.bundleAt();
       return !!at && Math.abs(x - at.x) < 6 * s && y > at.y - 10 * s && y < at.y + 2;
@@ -304,3 +449,27 @@ const CHATTER: Record<ChildAge, { en: string[]; eg: string[] }> = {
   teen: { en: ['Ugh, mum 🙄', 'Can I have money? 💸', 'You don’t understand 😤'], eg: ['يوه يا ماما 🙄', 'ممكن فلوس؟ 💸', 'إنتو مش فاهمين 😤'] },
   adult: { en: ['Love you both ❤️', 'Coffee, dad? ☕', 'I’ll visit Friday 🏠'], eg: ['بحبكم إنتو الاتنين ❤️', 'قهوة يا بابا؟ ☕', 'هعدي عليكم الجمعة 🏠'] },
 };
+
+export const AIR_S = 0.9;
+
+type Lines = { en: string; eg: string };
+const AWAY_BYE: Record<ChildAge, Lines> = {
+  infant: { en: 'Bye bye 👋', eg: 'باي باي 👋' },
+  toddler: { en: 'Going to grandma’s! 👵', eg: 'رايح عند تيتة! 👵' },
+  child: { en: 'Grandma has cake! Bye! 🍰', eg: 'تيتة عاملة كيكة! باي! 🍰' },
+  teen: { en: 'Camp! Finally, freedom 😎', eg: 'المعسكر! أخيراً حرية 😎' },
+  adult: { en: 'My own place! I’ll call you 🏠', eg: 'شقتي لوحدي! هكلمكم 🏠' },
+};
+const AWAY_HELLO: Record<ChildAge, Lines> = {
+  infant: { en: 'Goo! 👶', eg: 'جوو! 👶' },
+  toddler: { en: 'Mama! Dada! 🧸', eg: 'ماما! بابا! 🧸' },
+  child: { en: 'I’m back! Grandma spoiled me 😋', eg: 'رجعت! تيتة دلعتني 😋' },
+  teen: { en: 'Missed your food tbh 🍝', eg: 'بصراحة وحشني أكلكم 🍝' },
+  adult: { en: 'Surprise! I came home ❤️', eg: 'مفاجأة! رجعت البيت ❤️' },
+};
+
+/** The menu label to send the child away / bring them back, by age. */
+export function awayLabel(age: ChildAge, away: boolean, name: string): string {
+  if (away) return age === 'teen' ? `🏠  Bring ${name} back from camp` : age === 'adult' ? `🏠  ${name} comes back home` : `🏠  Bring ${name} home from grandma's`;
+  return age === 'teen' ? `🏕  Send ${name} to summer camp` : age === 'adult' ? `🏠  ${name} moves out` : `🧳  Send ${name} to grandma's`;
+}

@@ -3,6 +3,7 @@ import type { Actor } from '../engine/actor';
 import type { Box } from '../pixel/draw';
 import type { Animal } from './animals';
 import type { World } from './runtime';
+import { world as native } from '../platform/bridge';
 
 /**
  * Whip mode (right-click → 🪢, Esc to put it away): the cursor turns into a whip and a click on
@@ -102,10 +103,42 @@ export class Whip {
     if (on && !this.w.closeness.unlocked('whip')) return;
     this.on = on;
     this.canvas.style.cursor = on ? whipCursor() : '';
+    document.body.style.cursor = on ? whipCursor() : '';
+    // Take the mouse over the whole screen while the whip is out, so the whip cursor shows at once,
+    // everywhere (not only over them). Esc, right-click or the hint puts it away.
+    void native.holdCapture(on);
+    this.showHint(on);
     const a = this.w.actors.find((x) => x.mode === 'free');
     if (on && a && !this.sulking) {
       a.animator.play('surprise', { force: true });
       this.w.say(a, pick({ en: ['Uh oh… is that a whip? 😰', 'Put that down! 😨'], eg: ['يا نهار… ده كرباج؟ 😰', 'نزّل اللي في إيدك ده! 😨'] }, this.w.rnd));
+    }
+    this.w.renderer.dirty = true;
+    this.w.kick();
+  }
+
+  private hint: HTMLDivElement | null = null;
+
+  private showHint(on: boolean): void {
+    if (!this.hint) {
+      const h = document.createElement('button');
+      h.type = 'button';
+      h.className = 'td-whip-hint';
+      h.textContent = '🪢 Whip out — Esc or right-click to put it away ✕';
+      h.addEventListener('click', () => this.toggle(false));
+      document.body.appendChild(h);
+      this.hint = h as unknown as HTMLDivElement;
+    }
+    this.hint.hidden = !on;
+  }
+
+  /** A crack in the air (a click on nothing). */
+  swing(x: number, y: number): void {
+    this.crack(x, y);
+    const near = this.w.actors.find((a) => Math.abs(a.x - x) < this.w.px(40) && a.mode === 'free');
+    if (near && !this.sulking) {
+      near.animator.play('surprise', { force: true });
+      this.w.say(near, pick({ en: ['Whoa! 😨', 'That was close!'], eg: ['يا ساتر! 😨', 'كانت هتيجي فيا!'] }, this.w.rnd));
     }
     this.w.renderer.dirty = true;
     this.w.kick();
