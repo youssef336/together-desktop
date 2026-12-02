@@ -18,8 +18,28 @@ body {
   color: #3a2a35;
   user-select: none;
   z-index: 10;
+  /* Long menus scroll instead of running off the screen. */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c9b3a8 transparent;
+}
+.td-menu::-webkit-scrollbar {
+  width: 8px;
+}
+.td-menu::-webkit-scrollbar-thumb {
+  background: #c9b3a8;
+  border: 2px solid #fffaf3;
+}
+.td-menu::-webkit-scrollbar-track {
+  background: transparent;
 }
 .td-menu-title {
+  position: sticky;
+  top: -6px;
+  background: #fffaf3;
+  z-index: 1;
   padding: 4px 8px 6px;
   font-size: 13px;
   color: #8a7480;
@@ -213,4 +233,20 @@ body {
   font-size: 11px;
   color: #b49aa8;
   text-align: right;
+}
+
+/* Shown while the whip is out (the world then takes the mouse everywhere). */
+.td-whip-hint {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  background: #fffaf3;
+  border: 3px solid #3a2a35;
+  box-shadow: 3px 3px 0 rgba(58, 42, 53, 0.25);
+  font: 13px 'Pixelify Sans', ui-rounded, system-ui, sans-serif;
+  color: #3a2a35;
+  cursor: pointer;
+  z-index: 11;
 }
