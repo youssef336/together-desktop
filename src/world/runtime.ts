@@ -37,6 +37,9 @@ import { Occasions } from './occasions';
  * The desktop world: owns the actors, the activity runner, the scheduler and the clock.
  * Implements `Stage` so activities can talk, move and spawn effects without knowing about canvases.
  */
+/** What a divorced couple still does together when you ask (it slowly brings them back). */
+const APART_OK = new Set<string>(['talk', 'coffee', 'walk', 'play', 'fight']);
+
 export class World implements Stage {
   settings!: WorldSettings;
   couple: Couple | null = null;
@@ -326,6 +329,8 @@ export class World implements Stage {
     const def: ActivityDef | undefined =
       (ACTIVITIES as Record<string, ActivityDef>)[id] ?? MOMENTS.find((m) => m.id === id) ?? SEASONAL_MOMENTS.find((m) => m.id === id);
     if (!def) return false;
+    // Divorced: nothing on their own, and only the "civil" things when you ask.
+    if (this.story.apart && !(source === 'user' && APART_OK.has(def.id))) return false;
     this.mischief.abort();
     if (this.actors.some((a) => a.mode === 'dragged')) return false;
     this.runner?.finish();
