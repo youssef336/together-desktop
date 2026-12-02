@@ -56,9 +56,16 @@ async function safeInvoke<T>(cmd: string, args?: Record<string, unknown>): Promi
   }
 }
 
+/** Capture asked for by menus, drags and games; `held` keeps it on regardless (the whip is out). */
+let captureAsked = false;
+let captureHeld = false;
+const sendCapture = () => safeInvoke<void>('world_set_capture', { capture: captureAsked || captureHeld });
+
 export const world = {
   setHitboxes: (rects: HitRect[]) => safeInvoke<void>('world_set_hitboxes', { rects }),
-  setCapture: (capture: boolean) => safeInvoke<void>('world_set_capture', { capture }),
+  setCapture: (capture: boolean) => ((captureAsked = capture), sendCapture()),
+  /** Take the mouse over the whole screen until released (so a custom cursor shows everywhere). */
+  holdCapture: (hold: boolean) => ((captureHeld = hold), sendCapture()),
   setCursorFeed: (enabled: boolean) => safeInvoke<void>('world_set_cursor_feed', { enabled }),
   monitors: async () => (await safeInvoke<MonitorInfo[]>('world_monitors')) ?? [],
   place: (index: number) => safeInvoke<void>('world_place', { index }),

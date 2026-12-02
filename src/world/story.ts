@@ -1,6 +1,9 @@
 import { Baby } from './baby';
+import { ChildPlayer } from './child-play';
 import { type Appearance } from '../domain/appearance';
-import { advance, babyAge, type BabyKind, bellyOf, LOVE_FOR, nextStep, type Story, storyOf, type StoryStep } from '../domain/story';
+import {
+  advance, babyAge, type BabyKind, bellyOf, canSplit, type Custody, growUp, LOVE_FOR, nextStep, reunite, split, type Story, storyOf, type StoryStep,
+} from '../domain/story';
 import { L, pick } from '../domain/speech';
 import { lookFor, type Special, styleOf } from '../domain/wardrobe';
 import type { Actor } from '../engine/actor';
@@ -20,13 +23,18 @@ export class StoryDirector {
   private cravingAt = 0;
   private dirtyLove = false;
   private savedAt = 0;
+  /** Next "I miss them" line (child away, or divorced). */
+  private missAt = 300;
   readonly baby: Baby;
+  /** Playing with the child, by age (world/child-play.ts). */
+  readonly kidPlay: ChildPlayer;
   /** Set by the wiring: ask you things in a bubble. */
   askChoice: (by: Actor, text: string, options: { label: string; value: string }[]) => Promise<string | null> = async () => null;
   askText: (by: Actor, text: string, def: string) => Promise<string | null> = async () => null;
 
   constructor(private readonly w: World) {
     this.baby = new Baby(w, this);
+    this.kidPlay = new ChildPlayer(w, this);
   }
 
   sync(s: Partial<Story> | undefined): void {
@@ -85,7 +93,7 @@ export class StoryDirector {
 
   // ── Love ───────────────────────────────────────────────────────────────
   onActivity(id: string): void {
-    if (!this.story.enabled || this.story.stage !== 'dating') return;
+    if (!this.story.enabled || (this.story.stage !== 'dating' && this.story.stage !== 'divorced')) return;
     const gain = LOVE_FOR[id] ?? 1;
     this.story = { ...this.story, love: this.story.love + gain };
     this.dirtyLove = true;
@@ -103,6 +111,7 @@ export class StoryDirector {
       const step = nextStep(this.story);
       if (step && this.canPlay()) this.play(step);
       else if (this.story.stage === 'expecting' && w.time >= this.cravingAt && this.canPlay()) this.craving();
+      else if (w.time >= this.missAt && this.canPlay()) this.missing();
     }
     // Belly size changes slowly; redraw now and then.
     if (this.story.stage === 'expecting' && Math.floor(w.time) % 30 === 0) changed = true;
@@ -128,7 +137,7 @@ export class StoryDirector {
   private play(step: Exclude<StoryStep, null>): void {
     const r = this.roles();
     if (!r) return;
-    const def = { propose: this.proposal(), wedding: this.wedding(), news: this.news(), birth: this.birth() }[step];
+    const def = { propose: this.proposal(), wedding: this.wedding(), news: this.news(), birth: this.birth(), reunite: this.reunion() }[step];
     this.w.startScene(def, r.groom, r.bride);
   }
 
@@ -393,7 +402,7 @@ export class StoryDirector {
           c.partner.animator.play('rock', { force: true, then: 'rock' });
           c.stage.effect('sparkle', c.partner.x, c.partner.y - c.stage.px(26), 1.5);
           const kind: BabyKind = this.story.babyKind ?? (c.stage.rnd() < 0.5 ? 'boy' : 'girl');
-          void this.save({ ...advance(this.story, 'parents'), babyKind: kind });
+          void this.save({ ...advance(this.story, 'parents'), babyKind: kind, childBornAt: Date.now(), childAway: false });
           this.baby.born(c.partner);
         }),
         this.say('partner', 'Look… so tiny 🥹', 'بص… صغنن أوي 🥹'),
@@ -465,6 +474,177 @@ export class StoryDirector {
       w.kick();
     }, 6500);
     w.kick();
+  }
+
+  // ── Family life: divorce, getting back together, the child ─────────────
+  /** Divorced: they keep apart and only do the "civil" things you ask for. */
+  get apart(): boolean {
+    return this.story.enabled && this.story.stage === 'divorced';
+  }
+
+  get childName(): string {
+    return this.story.babyName ?? (this.story.babyKind === 'girl' ? L('our girl', 'بنتنا') : L('our boy', 'ابننا'));
+  }
+
+  /** `by` ends it (an engagement is called off, a marriage ends in a divorce). */
+  splitUp(by: Actor): boolean {
+    const other = this.w.actors.find((a) => a !== by);
+    if (!other || !canSplit(this.story)) return false;
+    this.w.runner?.finish();
+    this.w.runner = null;
+    for (const a of this.w.actors) if (a.mode !== 'dragged') a.mode = 'free';
+    this.w.startScene(this.breakup(), by, other);
+    return true;
+  }
+
+  /** Skip ahead to the child's next birthday (the baby module plays it). */
+  growChild(): void {
+    const next = growUp(this.story);
+    if (next !== this.story) void this.save({ childBornAt: next.childBornAt });
+  }
+
+  setCustody(custody: Custody): void {
+    void this.save({ custody });
+  }
+
+  /** To grandma's / to camp / moving out: the child says bye and walks off the screen. */
+  sendChildAway(): void {
+    if (this.babyAge === 'none' || this.story.childAway || this.baby.leaving) return;
+    this.missAt = this.w.time + 240 + this.w.rnd() * 200;
+    this.baby.leave(() => void this.save({ childAway: true }));
+  }
+
+  bringChildHome(): void {
+    if (this.babyAge === 'none' || !this.story.childAway) return;
+    void this.save({ childAway: false }).then(() => this.baby.arrive());
+  }
+
+  /** Now and then: they miss the child that's away, or (divorced) each other. */
+  private missing(): void {
+    const w = this.w;
+    this.missAt = w.time + 360 + w.rnd() * 360;
+    const r = this.roles();
+    if (!r) return;
+    const who = w.rnd() < 0.5 ? r.groom : r.bride;
+    const n = this.childName;
+    const girl = this.story.babyKind === 'girl';
+    if (this.story.childAway) {
+      who.animator.play('sadIdle', { force: true });
+      w.say(who, pick({ en: [`I miss ${n} 🥺`, `It's so quiet without ${n}…`], eg: [girl ? `${n} وحشتني 🥺` : `${n} وحشني 🥺`, `البيت فاضي من غير ${n}…`] }, w.rnd));
+    } else if (this.apart) {
+      const other = who === r.groom ? r.bride : r.groom;
+      who.faceTowards(other);
+      w.say(who, pick({ en: ["I'm fine. Totally fine. 🙂", '…do you ever think about us? 🥺', 'Not looking at you. 😤'], eg: ['أنا كويس. كويس خالص 🙂', '…بتفكر فينا ساعات؟ 🥺', 'مش باصص لك على فكرة 😤'] }, w.rnd));
+      if (this.babyAge !== 'none' && this.babyAge !== 'infant' && w.rnd() < 0.5) {
+        window.setTimeout(() => this.baby.say(L('Why don’t you live together anymore? 🥺', 'إنتو مش عايشين مع بعض ليه؟ 🥺')), 2600);
+      }
+    }
+    w.kick();
+  }
+
+  /** Divorce (or calling off the engagement): words, a slammed door, and each to their side. */
+  private breakup(): ActivityDef {
+    const engaged = this.story.stage === 'engaged';
+    const hasChild = this.babyAge !== 'none';
+    let apart: [number, number] = [0, 0];
+    return {
+      id: 'story', label: engaged ? 'Calling it off' : 'The divorce', emoji: '💔', cooldown: 0, description: 'It ends — for now.',
+      build: () => [
+        meet(16),
+        faceEachOther(),
+        this.custom('talk', (c) => {
+          c.initiator.animator.play('pout', { force: true });
+          c.stage.say(c.initiator, L('We need to talk… 😞', 'لازم نتكلم… 😞'));
+        }),
+        wait(2.2),
+        this.custom('words', (c) => {
+          const groom = c.initiator === this.roles()?.groom;
+          const line = engaged
+            ? L("I can't do this. It's over 💔", groom ? 'مش قادر أكمّل. خلاص 💔' : 'مش قادرة أكمّل. خلاص 💔')
+            : groom ? L("I'm divorcing you! 💔", 'إنتي طالق! 💔') : L('I want a divorce! 💔', 'طلّقني! 💔');
+          c.stage.say(c.initiator, line);
+          c.partner.animator.play('surprise', { force: true });
+          c.stage.shake?.(1, 0.25);
+        }),
+        wait(2.4),
+        this.custom('reply', (c) => {
+          const bride = c.partner === this.roles()?.bride;
+          const line = engaged
+            ? L('Fine! Take your ring back! 💍😤', 'ماشي! خد دبلتك! 💍😤')
+            : bride ? L("Fine! I'm going to my mum's! 😤", 'ماشي! أنا رايحة عند ماما! 😤') : L('Fine! 😤', 'براحتك! 😤');
+          c.stage.say(c.partner, line);
+          c.partner.animator.play('pout', { force: true });
+          c.stage.effect('cloud', c.initiator.x, c.initiator.y - c.stage.px(38), 3);
+          c.stage.effect('cloud', c.partner.x, c.partner.y - c.stage.px(38), 3);
+          void this.save(split(this.story));
+        }),
+        wait(2),
+        {
+          name: 'apart',
+          enter: (c) => {
+            const { left, right } = c.stage.bounds;
+            const iLeft = c.initiator.x <= c.partner.x;
+            apart = [iLeft ? left + c.stage.px(20) : right - c.stage.px(20), iLeft ? right - c.stage.px(20) : left + c.stage.px(20)];
+            c.initiator.walkTo(apart[0], c.initiator.y, { then: 'sadIdle' });
+            c.partner.walkTo(apart[1], c.partner.y, { then: 'sadIdle' });
+          },
+          update: (c) => c.initiator.arrived && c.partner.arrived,
+        },
+        this.custom('after', () => {
+          if (hasChild && !engaged) window.setTimeout(() => void this.askCustody(), 800);
+        }),
+      ],
+    };
+  }
+
+  private async askCustody(): Promise<void> {
+    const r = this.roles();
+    if (!r) return;
+    const n = this.childName;
+    const custody = await this.askChoice(r.bride, L(`Who does ${n} live with? 🥺`, `${n} هيعيش مع مين؟ 🥺`), [
+      { label: L('With mum 👩', 'مع ماما 👩'), value: 'mum' },
+      { label: L('With dad 👨', 'مع بابا 👨'), value: 'dad' },
+      { label: L('A week each 🔁', 'أسبوع هنا وأسبوع هنا 🔁'), value: 'both' },
+    ]);
+    if (custody === 'mum' || custody === 'dad' || custody === 'both') this.setCustody(custody);
+    this.baby.say(L('🥺', '🥺'));
+  }
+
+  /** They miss each other: a talk, a ring again, a hug. */
+  private reunion(): ActivityDef {
+    return {
+      id: 'story', label: 'Back together', emoji: '💞', cooldown: 0, description: 'They try again.',
+      build: () => [
+        this.custom('look', (c) => {
+          c.initiator.animator.play('blush', { force: true });
+          c.stage.say(c.initiator, L('I miss you… 🥺', 'وحشتيني… 🥺'));
+        }),
+        wait(2),
+        meet(14, { run: true }),
+        faceEachOther(),
+        this.say('partner', 'I missed you too 😭', 'وانت كمان وحشتني 😭'),
+        wait(2),
+        this.custom('ring', (c) => {
+          c.initiator.animator.play('kneel', { force: true, then: 'kneel' });
+          this.w.props.add('ring', 0, 0, 6, { hold: { actor: c.initiator, dx: 9, dy: 16 } });
+          c.stage.say(c.initiator, L('Shall we start again? 💍', 'نرجع لبعض؟ 💍'));
+        }),
+        wait(2.4),
+        this.custom('yes', (c) => {
+          c.partner.animator.play('cheer', { force: true, then: 'happy' });
+          c.stage.say(c.partner, L('Yes! ❤️', 'أيوه! ❤️'));
+          c.stage.effect('love', (c.initiator.x + c.partner.x) / 2, c.partner.y - c.stage.px(40), 3);
+          c.stage.screen?.('love', 5);
+          void this.save({ ...reunite(this.story), childAway: this.story.childAway });
+        }),
+        play('hug', 'hug', 3.5),
+        this.custom('kid', () => {
+          if (this.babyAge === 'none' || this.story.childAway) return;
+          this.baby.say(this.babyAge === 'infant' ? L('Goo! 🥳', 'جوو! 🥳') : L('Mum and dad are back together!! 🥳', 'ماما وبابا رجعوا لبعض!! 🥳'));
+        }),
+        wait(1.5),
+      ],
+    };
   }
 
   /** The settings page: start over. */

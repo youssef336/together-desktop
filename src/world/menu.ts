@@ -22,6 +22,11 @@ import { SPECIES } from '../pixel/animals';
 import { ANIMAL_LABEL } from '../domain/pets';
 import { OCCASION_LABEL, OCCASIONS } from '../domain/occasions';
 import { type Feature, FEATURE_LABEL, LEVEL_OF, MAX_LEVEL, progress, QUEST } from '../domain/closeness';
+import { AGE_LABEL, babyAge, canSplit, type Custody, growth, nextAge } from '../domain/story';
+import { awayLabel } from './baby';
+import { childPlays } from './child-play';
+
+const APART_MENU: ActivityId[] = ['talk', 'coffee', 'walk', 'play'];
 
 const QUICK: ActivityId[] = ['hug', 'coffee', 'talk', 'dance'];
 const FULL: ActivityId[] = ['talk', 'hug', 'dance', 'walk', 'coffee', 'play', 'sit', 'sleep'];
@@ -144,19 +149,43 @@ export class ContextMenu {
       }
     });
     sep();
-    for (const id of kind === 'quick' ? QUICK : FULL) {
+    const apart = w.story.apart;
+    if (couple && apart) {
+      const hint = document.createElement('div');
+      hint.className = 'td-menu-hint';
+      hint.textContent = '💔 Divorced — every talk or coffee brings them a little closer again.';
+      el.appendChild(hint);
+    }
+    for (const id of apart ? APART_MENU : kind === 'quick' ? QUICK : FULL) {
       if (!couple) break;
       const def = ACTIVITIES[id];
       gated(id, `${def.emoji}  ${def.label}`, () => w.startActivity(id, actor.id));
     }
     // A fight always ends in making up (engine/fight.ts).
     if (kind === 'full' && couple) gated('fight', '😤  Pick a fight (then make up)', () => w.startActivity('fight', actor.id));
-    if (kind === 'full' && couple && w.story.story.stage !== 'parents') {
-      const next = { dating: '💍  Propose now', engaged: '👰  The wedding, now', married: '🤰  Good news…', expecting: '👶  The baby is coming' }[w.story.story.stage];
-      gated('story-now', next, () => w.story.playNext());
+    if (kind === 'full' && couple) {
+      const st = w.story.story;
+      const next = { dating: '💍  Propose now', engaged: '👰  The wedding, now', married: '🤰  Good news…', expecting: '👶  The baby is coming', divorced: '💞  Get back together', parents: null }[st.stage];
+      if (next) gated('story-now', next, () => w.story.playNext());
+      if (canSplit(st)) {
+        const engaged = st.stage === 'engaged';
+        const label = engaged ? '💔  Call off the engagement' : '💔  Get divorced';
+        if (!w.closeness.allowed('story-now')) gated('story-now', label, () => {});
+        else sub(label, () => {
+          const hint = document.createElement('div');
+          hint.className = 'td-menu-hint';
+          hint.textContent = engaged
+            ? 'Sure? The ring goes back and they start over from dating.'
+            : `Sure? They'll live apart${babyAge(st) !== 'none' ? ` and you'll choose who ${w.story.childName} lives with` : ''}. Talks and coffees can bring them back together.`;
+          el.appendChild(hint);
+          item(engaged ? '💔  Yes, call it off' : '💔  Yes, divorce', () => w.story.splitUp(actor));
+          item('Cancel', () => {});
+        });
+      }
     }
-    if (couple && w.season === 'winter') gated('season-fun', `${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
-    if (couple && w.season === 'autumn') gated('season-fun', `${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
+    if (kind === 'full') this.childMenu(actor, sub, item, sep);
+    if (couple && !apart && w.season === 'winter') gated('season-fun', `${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
+    if (couple && !apart && w.season === 'autumn') gated('season-fun', `${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
     if (kind === 'full') {
       sep();
       for (const s of SOLO) item(s.label, () => actor.animator.play(s.clip, { force: true }));
@@ -254,7 +283,52 @@ export class ContextMenu {
     credit.textContent = 'Bello Together ♥';
     el.appendChild(credit);
     el.hidden = false;
+    el.scrollTop = 0;
     this.reposition(x, y);
+  }
+
+  /** Their child: grow up now, send away / bring home, who they live with. */
+  private childMenu(
+    actor: Actor,
+    sub: (label: string, build: () => void) => void,
+    item: (label: string, fn: () => void, opts?: { checked?: boolean }) => void,
+    sep: () => void,
+  ): void {
+    const w = this.w;
+    const st = w.story.story;
+    const age = babyAge(st);
+    if (age === 'none') return;
+    const n = w.story.childName;
+    sub(`${AGE_LABEL[age].split(' ')[0]}  ${n}${st.childAway ? '  (away)' : ''}`, () => {
+      const next = nextAge(st);
+      const hint = document.createElement('div');
+      hint.className = 'td-menu-hint';
+      hint.textContent = next
+        ? `${AGE_LABEL[age]} · ${Math.round(growth(st) * 100)}% to ${AGE_LABEL[next]}`
+        : `${AGE_LABEL[age]} — all grown up ❤️`;
+      this.el.appendChild(hint);
+      if (!st.childAway) {
+        const busy = !w.story.kidPlay.canPlay(actor);
+        for (const p of childPlays(age)) {
+          if (busy) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.disabled = true;
+            b.textContent = `${p.label}  (busy)`;
+            this.el.appendChild(b);
+          } else item(p.label, () => w.story.kidPlay.play(p.id, actor));
+        }
+        item(`🤗  Cuddle ${n}`, () => w.story.baby.click());
+        sep();
+        if (next) item(`🎂  Grow up now → ${AGE_LABEL[next]}`, () => w.story.growChild());
+      }
+      item(awayLabel(age, st.childAway, n), () => (st.childAway ? w.story.bringChildHome() : w.story.sendChildAway()));
+      if (st.stage === 'divorced') {
+        sep();
+        const opts: [Custody, string][] = [['mum', `Lives with mum 👩`], ['dad', `Lives with dad 👨`], ['both', 'A week each 🔁']];
+        for (const [c, label] of opts) item(label, () => w.story.setCustody(c), { checked: st.custody === c });
+      }
+    });
   }
 
   /** Right-click on an animal: your trust bar and what it unlocks. */
