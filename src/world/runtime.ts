@@ -441,7 +441,7 @@ export class World implements Stage {
       this.toys.active ||
       this.whip.active ||
       this.props.active ||
-      this.story.baby.active ||
+      this.story.kidsActive ||
       (this.runner !== null && this.runner.stepName.startsWith('walk'))
     );
   }

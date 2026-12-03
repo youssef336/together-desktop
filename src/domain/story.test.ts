@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { occasionOn } from './occasions';
-import { advance, babyAge, bellyOf, canSplit, DEFAULT_STORY, growUp, loveNeeded, nextAge, nextStep, reunite, split, type Story } from './story';
+import {
+  addChild, advance, babyAge, bellyOf, canSplit, childAge, childNextAge, DEFAULT_STORY, growUp, loveNeeded, marryOff, MAX_CHILDREN, nextStep, removeChild, reunite, split, type Story, storyOf,
+} from './story';
 
 const DAY = 86_400_000;
 const t0 = Date.UTC(2026, 10, 1);
@@ -38,8 +40,11 @@ describe('their story', () => {
     expect(bellyOf(fresh(), t0)).toBe(0);
   });
 
+  const born = (p: Partial<Story> = {}, at = t0) => addChild(fresh(p), { id: 'a', name: 'Lily', kind: 'girl', bornAt: at }, at);
+
   it('the child grows up: baby, toddler, child, teen, grown-up', () => {
-    const s = advance(fresh(), 'parents', t0);
+    const s = born();
+    expect(s.stage).toBe('parents');
     expect(babyAge(s, t0 + DAY)).toBe('infant');
     expect(babyAge(s, t0 + 6 * DAY)).toBe('toddler');
     expect(babyAge(s, t0 + 16 * DAY)).toBe('child');
@@ -48,22 +53,57 @@ describe('their story', () => {
     expect(babyAge(fresh(), t0)).toBe('none');
   });
 
-  it('grows the child up one age at a time, on demand', () => {
-    const s = advance(fresh(), 'parents', t0);
-    expect(nextAge(s, t0)).toBe('toddler');
-    let g = growUp(s, t0);
-    expect(babyAge(g, t0)).toBe('toddler');
-    for (const want of ['child', 'teen', 'adult'] as const) {
-      g = growUp(g, t0);
-      expect(babyAge(g, t0)).toBe(want);
+  it('grows a child up one age at a time, on demand', () => {
+    const s = born();
+    const c = () => g.children[0]!;
+    let g = s;
+    expect(childNextAge(g, c(), t0)).toBe('toddler');
+    for (const want of ['toddler', 'child', 'teen', 'adult'] as const) {
+      g = growUp(g, 'a', t0);
+      expect(childAge(g, c(), t0)).toBe(want);
     }
-    expect(nextAge(g, t0)).toBeNull();
-    expect(growUp(g, t0)).toBe(g);
-    expect(growUp(fresh(), t0)).toEqual(fresh());
+    expect(childNextAge(g, c(), t0)).toBeNull();
+    expect(growUp(g, 'a', t0)).toBe(g);
+    expect(growUp(g, 'nobody', t0)).toBe(g);
   });
 
-  it('divorce keeps the child and its age; getting back together makes them parents again', () => {
-    const parents = growUp(advance(fresh(), 'parents', t0), t0);
+  it('another baby when asked: good news again, and the older child stays', () => {
+    const s = born();
+    expect(nextStep(s, t0 + 99 * DAY)).toBeNull();
+    expect(nextStep({ ...s, forceNext: true }, t0)).toBe('news');
+    const two = addChild(advance(s, 'expecting', t0), { id: 'b', name: 'Adam', kind: 'boy', bornAt: t0 + 10 * DAY }, t0 + 10 * DAY);
+    expect(two.children.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(two.stage).toBe('parents');
+    expect(childAge(two, two.children[0]!, t0 + 10 * DAY)).toBe('toddler');
+    expect(babyAge(two, t0 + 10 * DAY)).toBe('infant');
+    const full = { ...two, children: Array.from({ length: MAX_CHILDREN }, (_, i) => ({ ...two.children[0]!, id: `k${i}` })), forceNext: true };
+    expect(nextStep(full, t0)).toBeNull();
+  });
+
+  it('a married child leaves for good; a removed child leaves no trace', () => {
+    const two = addChild(born(), { id: 'b', name: 'Adam', kind: 'boy', bornAt: t0 }, t0);
+    const m = marryOff(two, 'a', 'Karim', t0 + DAY);
+    expect(m.children.map((c) => c.id)).toEqual(['b']);
+    expect(m.married).toEqual([{ name: 'Lily', kind: 'girl', spouse: 'Karim', at: t0 + DAY }]);
+    const none = removeChild(m, 'b');
+    expect(none.children).toEqual([]);
+    expect(none.married).toHaveLength(1);
+    expect(none.stage).toBe('married');
+    expect(removeChild(born(), 'a').married).toEqual([]);
+  });
+
+  it('moves an older one-child save into the children list', () => {
+    const old = storyOf({ stage: 'parents', stageAt: t0, babyName: 'Lily', babyKind: 'girl', childBornAt: t0 - DAY, childAway: true } as Partial<Story>);
+    expect(old.children).toEqual([{ id: 'c1', name: 'Lily', kind: 'girl', bornAt: t0 - DAY, away: true }]);
+    expect(old.babyKind).toBeNull();
+    expect('childBornAt' in old).toBe(false);
+    const older = storyOf({ stage: 'parents', stageAt: t0, babyName: 'Adam' } as Partial<Story>);
+    expect(older.children[0]?.bornAt).toBe(t0);
+    expect(storyOf({ stage: 'married' }).children).toEqual([]);
+  });
+
+  it('divorce keeps the children and their ages; getting back together makes them parents again', () => {
+    const parents = growUp(born(), 'a', t0);
     expect(canSplit(parents)).toBe(true);
     const d = split(parents, 'dad', t0 + DAY);
     expect(d.stage).toBe('divorced');

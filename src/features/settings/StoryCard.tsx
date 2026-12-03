@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ANIMAL_LABEL } from '../../domain/pets';
-import { AGE_LABEL, babyAge, DEFAULT_STORY, growUp, nextAge, progress, SPEED_LABEL, STAGE_LABEL, STORY_SPEEDS, type Story, storyOf } from '../../domain/story';
+import {
+  AGE_LABEL, childAge, childNextAge, DEFAULT_STORY, growUp, MAX_CHILDREN, progress, SPEED_LABEL, STAGE_LABEL, STORY_SPEEDS, type Story, storyOf,
+} from '../../domain/story';
 import { useApp } from '../../stores/app-store';
 import { Button, Card, Chips, Label, Toggle } from '../../ui/controls';
 
@@ -9,7 +11,7 @@ const NEXT: Record<Story['stage'], string | null> = {
   engaged: '👰 Have the wedding now',
   married: '🤰 Good news now',
   expecting: '👶 The baby comes now',
-  parents: null,
+  parents: '🤰 Another baby now',
   divorced: '💞 Get back together now',
 };
 
@@ -23,8 +25,6 @@ export function StoryCard() {
   const [confirmReset, setConfirmReset] = useState(false);
   const set = (patch: Partial<Story>) => void save({ story: { ...story, ...patch } });
   const pct = Math.round(progress(story) * 100);
-  const age = babyAge(story);
-  const next = nextAge(story);
   const pets = s.pets ?? [];
 
   return (
@@ -34,7 +34,7 @@ export function StoryCard() {
         <p className="mb-3 text-sm text-ink-soft">
           Every hug, coffee, dance and making-up after a fight adds love. With enough love he proposes; after the engagement
           comes the wedding (a suit, a white dress, a zaffa, a cake); then good news, a belly that grows, midnight cravings,
-          and a stork with a baby — with a sebou. You name the baby.
+          and a stork with a baby — with a sebou. You name the baby, and you can have more. A grown-up daughter gets suitors.
         </p>
         <Toggle label="Let their story move on" checked={story.enabled} onChange={(enabled) => set({ enabled })} />
         <div className="my-2">
@@ -43,12 +43,30 @@ export function StoryCard() {
         </div>
         <div className="mt-3 rounded-xl border-2 border-line p-3">
           <div className="font-pixel text-lg">{STAGE_LABEL[story.stage]}</div>
-          {story.babyName && (
-            <div className="text-sm">
-              Baby: <b>{story.babyName}</b> {story.babyKind === 'girl' ? '💗' : '💙'}
-              {age !== 'none' && <> · {AGE_LABEL[age]}</>}
-              {story.childAway && <> · away from home</>}
-              {story.stage === 'divorced' && story.custody && <> · {CUSTODY[story.custody]}</>}
+          {story.children.length > 0 && (
+            <ul className="mt-1 text-sm">
+              {story.children.map((c) => {
+                const next = childNextAge(story, c);
+                return (
+                  <li key={c.id} className="flex items-center justify-between gap-2 py-0.5">
+                    <span>
+                      {c.kind === 'girl' ? '💗' : '💙'} <b>{c.name ?? (c.kind === 'girl' ? 'Baby girl' : 'Baby boy')}</b> · {AGE_LABEL[childAge(story, c)]}
+                      {c.away && <> · away from home</>}
+                    </span>
+                    {next && !c.away && (
+                      <Button tone="ghost" onClick={() => set({ children: growUp(story, c.id).children })}>
+                        🎂 → {AGE_LABEL[next]}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+              {story.stage === 'divorced' && story.custody && <li className="text-ink-soft">The kids: {CUSTODY[story.custody]}</li>}
+            </ul>
+          )}
+          {story.married.length > 0 && (
+            <div className="mt-1 text-xs text-ink-soft">
+              Married and moved away: {story.married.map((m) => `${m.name} 💍 ${m.spouse}`).join(' · ')}
             </div>
           )}
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-sunk">
@@ -56,8 +74,9 @@ export function StoryCard() {
           </div>
           <div className="mt-1 text-xs text-ink-soft">{story.stage === 'parents' ? `Growing up: ${pct}%` : story.stage === 'divorced' ? `Back together: ${pct}%` : `Next step: ${pct}%`}</div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {NEXT[story.stage] && <Button onClick={() => set({ forceNext: true, enabled: true })}>{NEXT[story.stage]}</Button>}
-            {next && !story.childAway && <Button onClick={() => set({ childBornAt: growUp(story).childBornAt })}>🎂 Grow up now → {AGE_LABEL[next]}</Button>}
+            {NEXT[story.stage] && (story.stage !== 'parents' || story.children.length < MAX_CHILDREN) && (
+              <Button onClick={() => set({ forceNext: true, enabled: true })}>{NEXT[story.stage]}</Button>
+            )}
             {confirmReset ? (
               <>
                 <Button onClick={() => setConfirmReset(false)}>Cancel</Button>
