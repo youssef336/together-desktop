@@ -1,6 +1,6 @@
-import { type Appearance, BASE_APPEARANCE } from '../domain/appearance';
-import type { ChildAge } from '../domain/story';
-import { seasonalLook } from '../domain/wardrobe';
+import { type Appearance, BASE_APPEARANCE, CLOTH_COLORS } from '../domain/appearance';
+import { type Child, childAge, type ChildAge } from '../domain/story';
+import { seasonalLook, weddingLook } from '../domain/wardrobe';
 import { L, pick } from '../domain/speech';
 import type { Actor } from '../engine/actor';
 import { Animator } from '../engine/animator';
@@ -12,8 +12,9 @@ import type { World } from './runtime';
 import type { StoryDirector } from './story';
 
 /**
- * Their baby. First a bundle carried in one parent's arms (now and then it cries and gets rocked,
- * now and then it's handed over: "your turn"), later a toddler who toddles after them.
+ * One of their children. First a bundle carried in one parent's arms (now and then it cries and
+ * gets rocked, now and then it's handed over: "your turn"), later a toddler who toddles after
+ * them, a schoolkid, a teenager, a grown-up. There is one of these per child.
  */
 export class Baby {
   holder: Actor | null = null;
@@ -34,11 +35,37 @@ export class Baby {
   constructor(
     private readonly w: World,
     private readonly story: StoryDirector,
+    readonly id: string,
   ) {}
 
-  get age(): 'none' | ChildAge {
-    return this.story.babyAge;
+  /** This child in the saved story (undefined once they've married off or been removed). */
+  get child(): Child | undefined {
+    return this.story.story.children.find((c) => c.id === this.id);
   }
+
+  get age(): 'none' | ChildAge {
+    const c = this.child;
+    return c ? childAge(this.story.story, c) : 'none';
+  }
+
+  get girl(): boolean {
+    return this.child?.kind === 'girl';
+  }
+
+  /** Their name (or "our girl" / "our boy" before they have one). */
+  get name(): string {
+    return this.child?.name || (this.girl ? L('our girl', 'بنتنا') : L('our boy', 'ابننا'));
+  }
+
+  /** Which child this is among the ones at home (spreads them out). */
+  private get slot(): number {
+    return Math.max(0, this.story.kids.filter((k) => k.where()).indexOf(this));
+  }
+
+  /** Taken over by a scene (a suitor's visit): stands still, doesn't follow. */
+  held = false;
+  /** Their wedding day. */
+  dressed: 'wedding' | null = null;
 
   get active(): boolean {
     if (this.age === 'none' || this.age === 'infant') return false;
@@ -83,8 +110,15 @@ export class Baby {
   leaving = false;
   private onGone: (() => void) | null = null;
 
-  private get away(): boolean {
-    return this.story.story.childAway && !this.leaving;
+  get away(): boolean {
+    return !!this.child?.away && !this.leaving;
+  }
+
+  /** Cries now (the whip, a fright). A parent comes to rock them. */
+  cry(): void {
+    this.cryUntil = this.w.time + 4;
+    this.sleepUntil = 0;
+    this.say(L('Waaaah 😭', 'واااااء 😭'));
   }
 
   /** Divorced: the parent the child lives with (null = both, or not divorced). */
@@ -96,17 +130,17 @@ export class Baby {
     return h && this.w.actors.includes(h) ? h : null;
   }
 
-  private edgeNear(x: number): number {
+  edgeNear(x: number): number {
     const { left, right } = this.w.bounds;
     return x < (left + right) / 2 ? left - this.w.px(30) : right + this.w.px(30);
   }
 
   /** Says bye and goes (a baby is carried off by the parent holding it — then it's simply gone). */
-  leave(onGone: () => void): void {
+  leave(onGone: () => void, opts: { line?: string | null; toX?: number } = {}): void {
     const w = this.w;
     const age = this.age;
     if (age === 'none') return;
-    const line = AWAY_BYE[age];
+    const line = opts.line !== undefined ? { en: opts.line ?? '', eg: opts.line ?? '' } : AWAY_BYE[age];
     if (age === 'infant') {
       const h = this.holder;
       if (h) {
@@ -118,10 +152,10 @@ export class Baby {
       w.kick();
       return;
     }
-    this.say(L(line.en, line.eg));
+    if (line.en) this.say(L(line.en, line.eg));
     this.leaving = true;
     this.onGone = onGone;
-    this.target = this.edgeNear(this.x);
+    this.target = opts.toX ?? this.edgeNear(this.x);
     this.thinkAt = w.time + 999;
     for (const p of w.actors.filter((a) => a.mode === 'free')) {
       p.faceTowards({ x: this.x } as Actor);
@@ -176,7 +210,7 @@ export class Baby {
   /** A new age: a birthday, a cake, and something to say about it. */
   private birthday(age: ChildAge): void {
     const w = this.w;
-    const name = this.story.story.babyName ?? '';
+    const name = this.name;
     const parents = w.actors.filter((a) => a.mode === 'free');
     const x = age === 'toddler' && this.holder ? this.holder.x : this.x;
     const y = this.holder?.y ?? this.y;
@@ -187,7 +221,7 @@ export class Baby {
       p.animator.play('cheer', { force: true });
       if (i === 0) w.say(p, L(`Happy birthday, ${name}! 🎂`, `كل سنة وانت طيب يا ${name}! 🎂`));
     });
-    const girl = this.story.story.babyKind === 'girl';
+    const girl = this.girl;
     const line = {
       infant: '',
       toddler: L('Mama! Dada! 🧸', 'ماما! بابا! 🧸'),
@@ -244,7 +278,7 @@ export class Baby {
     const parents = w.actors;
     if (age === 'infant') {
       const home = this.home();
-      if (!this.holder || !parents.includes(this.holder) || (home && this.holder !== home)) this.holder = home ?? roles?.bride ?? parents[0] ?? null;
+      if (!this.holder || !parents.includes(this.holder) || (home && this.holder !== home)) this.holder = home ?? this.freeArms(roles?.bride ?? parents[0] ?? null);
       const h = this.holder;
       if (!h) return changed;
       if (w.time >= this.cryAt && h.mode === 'free') {
@@ -279,18 +313,21 @@ export class Baby {
       return changed;
     }
     // Toddler and up: walks after a parent (a grown-up a little further off).
+    if (this.held && this.target === null) return this.animator.update(dt) || changed;
     const home = this.home();
     const follow = home ?? (this.holder && parents.includes(this.holder) ? this.holder : (roles?.bride ?? parents[0]));
     if (!follow) return changed;
     if (this.x === 0) {
-      this.x = follow.x - w.px(14);
+      // Brothers and sisters start side by side, not on top of each other.
+      const side = this.slot % 2 === 0 ? -1 : 1;
+      this.x = follow.x + side * w.px(14 + Math.floor(this.slot / 2) * 16);
       this.y = follow.y;
     }
     this.y = follow.y;
     if (w.time >= this.thinkAt) {
       this.thinkAt = w.time + 3 + w.rnd() * 4;
       const gap = follow.x - this.x;
-      const far = age === 'adult' || age === 'teen' ? 60 : 24;
+      const far = (age === 'adult' || age === 'teen' ? 60 : 24) + this.slot * 18;
       if (Math.abs(gap) > w.px(far)) this.target = follow.x - Math.sign(gap) * w.px(far * 0.6);
       else if (w.rnd() < 0.3) this.target = this.x + (w.rnd() - 0.5) * w.px(age === 'adult' ? 80 : 40);
       if (w.rnd() < 0.08) this.say(pick(CHATTER[age], w.rnd));
@@ -327,11 +364,11 @@ export class Baby {
   /** The child, looking like the two of them, at their age (and dressed for the season once grown up). */
   private look(age: ChildAge): Appearance {
     const r = this.story.roles();
-    const kind = this.story.story.babyKind ?? 'boy';
+    const kind = this.child?.kind ?? 'boy';
     const mum = r?.bride.character.appearance ?? BASE_APPEARANCE;
     const dad = r?.groom.character.appearance ?? BASE_APPEARANCE;
     const season = r?.groom.wearing ?? null;
-    const key = `${kind}|${age}|${season}|${mum.skin}|${dad.hairColor}|${mum.hairColor}`;
+    const key = `${this.id}|${kind}|${age}|${season}|${mum.skin}|${dad.hairColor}|${mum.hairColor}|${this.dressed}`;
     if (this.lookCache?.key === key) return this.lookCache.look;
     const girl = kind === 'girl';
     const base: Appearance = {
@@ -360,8 +397,16 @@ export class Baby {
         : { hairStyle: 'side-part', hairLength: 'short', height: 'tall', bodyShape: 'regular', top: 'shirt', topColor: '#a7b8e8', bottom: 'pants', bottomColor: '#3a3f55', eyebrows: 'thick' },
     };
     let look: Appearance = { ...base, ...byAge[age] };
+    // Brothers and sisters: the same family look, their own colours (the first child keeps the classic one).
+    if (this.id !== 'c1') {
+      const h = [...this.id].reduce((t, ch) => (t * 31 + ch.charCodeAt(0)) >>> 0, 7);
+      look = { ...look, topColor: CLOTH_COLORS[h % CLOTH_COLORS.length]!, bottomColor: CLOTH_COLORS[(h >> 5) % CLOTH_COLORS.length]! };
+      if (age === 'child' && !girl && h % 3 === 0) look = { ...look, hairStyle: 'messy' };
+      if (age === 'teen' && girl && h % 2 === 0) look = { ...look, hairStyle: 'ponytail' };
+    }
     // Grown up: seasonal clothes like their parents.
     if (age === 'adult' || age === 'teen') look = seasonalLook(look, season);
+    if (this.dressed === 'wedding') look = weddingLook(look);
     this.lookCache = { key, look };
     return look;
   }
@@ -371,7 +416,16 @@ export class Baby {
     if (!h || h.hidden) return null;
     const f = h.animator.frame();
     if (f.lie) return { x: h.x, y: h.y - 4 * this.w.scale };
-    return { x: h.x + h.facing * 3 * this.w.scale, y: h.y - (f.lift ?? 0) * this.w.scale - 12 * this.w.scale };
+    const twin = this.story.kids.filter((k) => k.holder === h && k.age === 'infant').indexOf(this);
+    const dx = twin > 0 ? -4 : 3;
+    return { x: h.x + h.facing * dx * this.w.scale, y: h.y - (f.lift ?? 0) * this.w.scale - (12 - twin * 1) * this.w.scale };
+  }
+
+  /** The parent with free arms (a second baby goes to the other one). */
+  private freeArms(prefer: Actor | null): Actor | null {
+    const parents = this.w.actors;
+    const load = (p: Actor) => this.story.kids.filter((k) => k !== this && k.holder === p && k.age === 'infant').length;
+    return [...parents].sort((p, q) => load(p) - load(q) || (p === prefer ? -1 : q === prefer ? 1 : 0))[0] ?? prefer;
   }
 
   draw(ctx: CanvasRenderingContext2D, view: { w: number; h: number }): { boxes: Box[]; hits: HitRect[] } {
@@ -386,7 +440,7 @@ export class Baby {
       const r = this.story.roles();
       const mum = r?.bride.character.appearance;
       const dad = r?.groom.character.appearance;
-      const kind = this.story.story.babyKind ?? 'boy';
+      const kind = this.child?.kind ?? 'boy';
       const mood: BabyMood = this.w.time < this.cryUntil ? 'cry' : this.w.time < this.sleepUntil ? 'sleep' : 'calm';
       const skin = mum?.skin ?? '#f5c9a6';
       const hair = (kind === 'girl' ? mum?.hairColor : dad?.hairColor) ?? '#5a3825';
@@ -428,7 +482,8 @@ export class Baby {
     }
     if (this.age !== 'none') {
       const ps = this.scaleFor(this.age);
-      return Math.abs(x - this.x) < 7 * ps && y > this.y - 28 * ps && y < this.y + 2;
+      // A little wider than the sprite: the little ones are small targets.
+      return Math.abs(x - this.x) < 9 * ps && y > this.y - 30 * ps && y < this.y + 4;
     }
     return false;
   }

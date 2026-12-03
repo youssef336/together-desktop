@@ -11,6 +11,28 @@ export const STORY_SPEEDS = ['slow', 'normal', 'fast'] as const;
 export type StorySpeed = (typeof STORY_SPEEDS)[number];
 
 export type BabyKind = 'boy' | 'girl';
+
+/** One of their children. */
+export interface Child {
+  id: string;
+  name: string | null;
+  kind: BabyKind;
+  /** Epoch ms they were born (their age counts from here). */
+  bornAt: number;
+  /** At grandma's, at camp, moved out — not on the desktop. */
+  away: boolean;
+}
+
+/** A child who married and left home for good. */
+export interface Married {
+  name: string;
+  kind: BabyKind;
+  spouse: string;
+  at: number;
+}
+
+/** More than this and the desktop gets crowded. */
+export const MAX_CHILDREN = 6;
 /** Who the child lives with after a divorce. */
 export type Custody = 'mum' | 'dad' | 'both';
 
@@ -24,12 +46,16 @@ export interface Story {
   stageAt: number;
   /** Times she said "let me think". */
   proposalTries: number;
-  babyName: string | null;
+  /** Their children, oldest first. */
+  children: Child[];
+  /** Children who married and moved away for good. */
+  married: Married[];
+  /** The kind of the baby on the way (asked at the good news; null = a surprise). */
   babyKind: BabyKind | null;
-  /** Epoch ms the child was born (its age counts from here). Older saves: the `parents` stageAt. */
-  childBornAt: number | null;
-  /** The child is away (at grandma's, at camp, moved out) — not on the desktop. */
-  childAway: boolean;
+  /** Older saves (one child): moved into `children` by storyOf. */
+  babyName?: string | null;
+  childBornAt?: number | null;
+  childAway?: boolean;
   /** Divorced: who the child lives with. */
   custody: Custody | null;
   /** Divorced: the stage to go back to when they get back together. */
@@ -37,6 +63,8 @@ export interface Story {
   divorces: number;
   /** The settings page asked for the next step now. */
   forceNext: boolean;
+  /** Suitors come by themselves for a grown-up daughter. */
+  suitorsOn: boolean;
 }
 
 export const DEFAULT_STORY: Story = {
@@ -46,14 +74,14 @@ export const DEFAULT_STORY: Story = {
   love: 0,
   stageAt: 0,
   proposalTries: 0,
-  babyName: null,
+  children: [],
+  married: [],
   babyKind: null,
-  childBornAt: null,
-  childAway: false,
   custody: null,
   before: null,
   divorces: 0,
   forceNext: false,
+  suitorsOn: true,
 };
 
 export const STAGE_LABEL: Record<StoryStage, string> = {
@@ -82,8 +110,23 @@ const WAIT: Record<StorySpeed, { love: number; wedding: number; news: number; pr
   fast: { love: 30, wedding: 10 * MIN, news: 15 * MIN, pregnancy: 30 * MIN, toddler: 20 * MIN },
 };
 
+/** A saved story, filled in — and an older one-child save moved into `children`. */
 export function storyOf(s: Partial<Story> | undefined): Story {
-  return { ...DEFAULT_STORY, ...(s ?? {}) };
+  const out: Story = { ...DEFAULT_STORY, ...(s ?? {}) };
+  out.children = Array.isArray(out.children) ? out.children : [];
+  out.married = Array.isArray(out.married) ? out.married : [];
+  if (!out.children.length) {
+    const born = out.childBornAt ?? (out.stage === 'parents' ? out.stageAt : null);
+    const had = out.childBornAt != null || out.babyName != null || out.stage === 'parents' || (out.stage === 'divorced' && out.before === 'parents');
+    if (born != null && had) {
+      out.children = [{ id: 'c1', name: out.babyName ?? null, kind: out.babyKind ?? 'boy', bornAt: born, away: !!out.childAway }];
+      out.babyKind = null;
+    }
+  }
+  delete out.babyName;
+  delete out.childBornAt;
+  delete out.childAway;
+  return out;
 }
 
 /** Love points per shared moment. */
@@ -115,6 +158,9 @@ export function nextStep(s: Story, now: number = Date.now()): StoryStep {
     case 'divorced':
       // The love they build back up (talks, coffees…) brings them back together.
       return s.forceNext || s.love >= loveNeeded(s) ? 'reunite' : null;
+    case 'parents':
+      // Another baby — only when you ask for one.
+      return s.forceNext && s.children.length < MAX_CHILDREN ? 'news' : null;
     default:
       return null;
   }
@@ -134,8 +180,10 @@ export function progress(s: Story, now: number = Date.now()): number {
       return Math.min(1, since / w.news);
     case 'expecting':
       return Math.min(1, since / w.pregnancy);
-    case 'parents':
-      return growth(s, now);
+    case 'parents': {
+      const c = youngest(s);
+      return c ? childGrowth(s, c, now) : 1;
+    }
   }
 }
 
@@ -160,53 +208,91 @@ export const AGE_LABEL: Record<ChildAge, string> = {
   adult: '🧑 Grown up',
 };
 
-/** When the child was born, or null when there is none. */
-export function bornAt(s: Story): number | null {
-  if (s.childBornAt !== null && s.childBornAt !== undefined) return s.childBornAt;
-  return s.stage === 'parents' ? s.stageAt : null;
+function ageUnits(s: Story, c: Child, now: number): number {
+  return (now - c.bornAt) / WAIT[s.speed].toddler;
 }
 
-function ageUnits(s: Story, now: number): number | null {
-  const born = bornAt(s);
-  return born === null ? null : (now - born) / WAIT[s.speed].toddler;
-}
-
-/** The child grows up: a bundle in their arms, a toddler, a schoolkid, a teenager, a grown-up. */
-export function babyAge(s: Story, now: number = Date.now()): 'none' | ChildAge {
-  const units = ageUnits(s, now);
-  if (units === null) return 'none';
+/** A child grows up: a bundle in their arms, a toddler, a schoolkid, a teenager, a grown-up. */
+export function childAge(s: Story, c: Child, now: number = Date.now()): ChildAge {
+  const units = ageUnits(s, c, now);
   let age: ChildAge = 'infant';
   for (const a of CHILD_AGES) if (units >= AGE_AT[a]) age = a;
   return age;
 }
 
-/** 0..1 toward the next age (1 once grown up). */
-export function growth(s: Story, now: number = Date.now()): number {
-  const age = babyAge(s, now);
-  if (age === 'none') return 0;
-  const i = CHILD_AGES.indexOf(age);
-  const next = CHILD_AGES[i + 1];
+/** 0..1 toward the child's next age (1 once grown up). */
+export function childGrowth(s: Story, c: Child, now: number = Date.now()): number {
+  const age = childAge(s, c, now);
+  const next = CHILD_AGES[CHILD_AGES.indexOf(age) + 1];
   if (!next) return 1;
-  const units = ageUnits(s, now) ?? 0;
-  return Math.min(1, (units - AGE_AT[age]) / (AGE_AT[next] - AGE_AT[age]));
+  return Math.min(1, (ageUnits(s, c, now) - AGE_AT[age]) / (AGE_AT[next] - AGE_AT[age]));
+}
+
+/** The age after this one (null once grown up). */
+export function childNextAge(s: Story, c: Child, now: number = Date.now()): ChildAge | null {
+  return CHILD_AGES[CHILD_AGES.indexOf(childAge(s, c, now)) + 1] ?? null;
+}
+
+/** The youngest child (null when there is none). */
+export function youngest(s: Story): Child | null {
+  return s.children.reduce<Child | null>((y, c) => (!y || c.bornAt > y.bornAt ? c : y), null);
+}
+
+/** The age of their youngest child ('none' when they have none). */
+export function babyAge(s: Story, now: number = Date.now()): 'none' | ChildAge {
+  const c = youngest(s);
+  return c ? childAge(s, c, now) : 'none';
 }
 
 export function advance(s: Story, stage: StoryStage, now: number = Date.now()): Story {
   return { ...s, stage, stageAt: now, forceNext: false };
 }
 
-/** The age after this one (null when there's no child or it's grown up). */
-export function nextAge(s: Story, now: number = Date.now()): ChildAge | null {
-  const age = babyAge(s, now);
-  if (age === 'none') return null;
-  return CHILD_AGES[CHILD_AGES.indexOf(age) + 1] ?? null;
+function patchChild(s: Story, id: string, patch: Partial<Child>): Story {
+  return { ...s, children: s.children.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
 }
 
 /** Skip ahead: the child is the next age right now (a birthday). */
-export function growUp(s: Story, now: number = Date.now()): Story {
-  const next = nextAge(s, now);
-  if (!next) return s;
-  return { ...s, childBornAt: now - AGE_AT[next] * WAIT[s.speed].toddler - 1 };
+export function growUp(s: Story, id: string, now: number = Date.now()): Story {
+  const c = s.children.find((x) => x.id === id);
+  const next = c && childNextAge(s, c, now);
+  if (!c || !next) return s;
+  return patchChild(s, id, { bornAt: now - AGE_AT[next] * WAIT[s.speed].toddler - 1 });
+}
+
+/** The stork came: a new child, and they're parents (again). */
+export function addChild(s: Story, child: Omit<Child, 'away'>, now: number = Date.now()): Story {
+  return { ...advance(s, 'parents', now), babyKind: null, children: [...s.children, { ...child, away: false }] };
+}
+
+export function setAway(s: Story, id: string, away: boolean): Story {
+  return patchChild(s, id, { away });
+}
+
+export function renameChild(s: Story, id: string, name: string): Story {
+  return patchChild(s, id, { name });
+}
+
+/** No more children: parents go back to just married (a divorce keeps going). */
+function withoutChild(s: Story, id: string): Story {
+  const children = s.children.filter((c) => c.id !== id);
+  const next: Story = { ...s, children };
+  if (children.length) return next;
+  if (s.stage === 'parents') return { ...next, stage: 'married' };
+  if (s.stage === 'divorced') return { ...next, custody: null, before: s.before === 'parents' ? 'married' : s.before };
+  return next;
+}
+
+/** Gone as if they never came: no trace anywhere. */
+export function removeChild(s: Story, id: string): Story {
+  return withoutChild(s, id);
+}
+
+/** Married and moved away for good — remembered on the settings page only. */
+export function marryOff(s: Story, id: string, spouse: string, now: number = Date.now()): Story {
+  const c = s.children.find((x) => x.id === id);
+  if (!c) return s;
+  return { ...withoutChild(s, id), married: [...s.married, { name: c.name ?? '', kind: c.kind, spouse, at: now }] };
 }
 
 /** Engaged → they call it off; married or parents → divorce. Not mid-pregnancy. */
@@ -221,8 +307,7 @@ export function split(s: Story, custody: Custody | null = null, now: number = Da
   return {
     ...advance(s, 'divorced', now),
     before: s.stage,
-    childBornAt: bornAt(s),
-    custody: bornAt(s) !== null ? (custody ?? 'both') : null,
+    custody: s.children.length ? (custody ?? 'both') : null,
     love: 0,
     proposalTries: 0,
     divorces: (s.divorces ?? 0) + 1,
@@ -232,6 +317,6 @@ export function split(s: Story, custody: Custody | null = null, now: number = Da
 /** Back together: married again (parents again when there's a child). */
 export function reunite(s: Story, now: number = Date.now()): Story {
   if (s.stage !== 'divorced') return s;
-  const stage: StoryStage = bornAt(s) !== null ? 'parents' : 'married';
+  const stage: StoryStage = s.children.length ? 'parents' : 'married';
   return { ...advance(s, stage, now), before: null, custody: null, love: 0 };
 }

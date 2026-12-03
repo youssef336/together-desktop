@@ -181,6 +181,11 @@ export const PROPS = {
   fish: { rows: ['..ooo..o', '.oBBBooB', 'oEBBBBBo', '.oBBBooB', '..ooo..o'], palette: { o: OUT, B: '#9fd0d8', E: OUT } },
   mango: { rows: ['...G.', '.oooo', 'oYYOo', 'oYOOo', 'oOOOo', '.ooo.'], palette: { o: OUT, Y: '#f8d86a', O: '#f2a33a', G: '#6d8a6f' } },
   ring: { rows: ['.D.', 'oDo', 'Y.Y', 'oYo'], palette: { o: '#b8901a', D: '#bfe8ff', Y: '#f2c94c' } },
+  // A bouquet: the suitor brings it.
+  flowers: {
+    rows: ['.R.P.', 'RYRPY', '.RGP.', 'oGGGo', '.oGo.', '.oGo.', '..o..'],
+    palette: { o: OUT, R: '#e8707f', P: '#f4a8c0', Y: '#f2c94c', G: '#6d8a6f' },
+  },
   cake: {
     rows: ['...R...', '...Y...', '.oWWWo.', '.oPPPo.', 'oWWWWWo', 'oPPPPPo', 'oWWWWWo', 'ooooooo'],
     palette: { o: OUT, W: '#fbf6ee', P: '#f4a8c0', R: '#e04848', Y: '#f2c94c' },

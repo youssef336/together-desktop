@@ -58,10 +58,14 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
       return;
     }
     const animal = actor ? null : w.animals.hitTest(e.clientX, e.clientY);
+    const kid = actor || animal ? null : w.story.kidAt(e.clientX, e.clientY);
+    const suitor = !actor && !animal && !kid && w.story.suitors.hitTest(e.clientX, e.clientY);
     if (w.whip.on) {
       if (actor) w.whip.hitActor(actor, e.clientX, e.clientY);
       else if (animal) w.whip.hitAnimal(animal, e.clientX, e.clientY);
-      else if (!w.story.baby.hitTest(e.clientX, e.clientY)) w.whip.swing(e.clientX, e.clientY);
+      else if (kid) w.whip.hitChild(kid, e.clientX, e.clientY);
+      else if (suitor) w.whip.hitSuitor(e.clientX, e.clientY);
+      else w.whip.swing(e.clientX, e.clientY);
       return;
     }
     if (w.mischief.pointerDown(actor)) return; // a tug on a stolen mouse, or catching a prankster
@@ -69,8 +73,14 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
       w.animals.click(animal);
       return;
     }
-    if (!actor && w.story.baby.hitTest(e.clientX, e.clientY)) {
-      w.story.baby.click();
+    if (kid) {
+      // A click on one of the children: a little hello, and their own menu.
+      kid.click();
+      menu.openChild(kid, e.clientX, e.clientY);
+      return;
+    }
+    if (suitor) {
+      w.story.suitors.click();
       return;
     }
     if (!actor && w.toys.sourceAt(e.clientX, e.clientY)) {
@@ -117,7 +127,11 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!sceneDrag && !down) {
+    if (w.whip.on) {
+      // The whip follows the mouse (its lash swings behind it) — no system cursor.
+      w.whip.aim(e.clientX, e.clientY);
+      canvas.style.cursor = 'none';
+    } else if (!sceneDrag && !down) {
       // Corners are invisible handles: show a resize cursor over them.
       const c = w.game ? null : w.scene.handleAt(e.clientX, e.clientY);
       canvas.style.cursor = c === 'nw' || c === 'se' ? 'nwse-resize' : c ? 'nesw-resize' : '';
@@ -271,7 +285,9 @@ export function wireInput(canvas: HTMLCanvasElement, w: World, menu: ContextMenu
     if (actor) menu.open(actor, e.clientX, e.clientY, 'full');
     else {
       const animal = w.animals.hitTest(e.clientX, e.clientY);
+      const kid = animal ? null : w.story.kidAt(e.clientX, e.clientY);
       if (animal) menu.openAnimal(animal, e.clientX, e.clientY);
+      else if (kid && !w.whip.on) menu.openChild(kid, e.clientX, e.clientY);
       else if (w.whip.on) w.whip.toggle(false);
     }
   });

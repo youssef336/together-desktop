@@ -97,9 +97,14 @@ export class Renderer {
         hits.push(bodyBox(a.x, a.y - (frame.lift ?? 0) * s, s, frame.lie));
       }
       if (!world.game) {
-        const baby = world.story.baby.draw(ctx, this.view);
-        drawn.push(...baby.boxes);
-        hits.push(...baby.hits);
+        for (const kid of world.story.kids) {
+          const k = kid.draw(ctx, this.view);
+          drawn.push(...k.boxes);
+          hits.push(...k.hits);
+        }
+        const suitor = world.story.suitors.draw(ctx, this.view);
+        drawn.push(...suitor.boxes);
+        hits.push(...suitor.hits);
         if (world.props.active) drawn.push(...world.props.draw(ctx, s));
         if (world.closeness.star) {
           drawn.push(...world.closeness.drawStar(ctx));
@@ -136,7 +141,7 @@ export class Renderer {
         drawn.push(pad(box, 2));
       }
       if (world.weather.flakes.length) drawn.push(...world.weather.drawAir(ctx, world.time));
-      if (world.whip.active) drawn.push(...world.whip.draw(ctx));
+      if (world.whip.on || world.whip.active) drawn.push(...world.whip.draw(ctx));
       if (world.game?.draw) drawn.push(...world.game.draw(ctx));
       const bubbles: Box[] = [];
       // A bubble still shows from inside the dust cloud (the cursing has to be seen).
