@@ -15,6 +15,7 @@ import { GAME_IDS } from './games/types';
 import type { Interactions } from './interact';
 import { Kit, type Tile } from './menu-kit';
 import { animalMenu, morePage } from './menu-more';
+import { makeScrollable, overflows } from './menu-scroll';
 import type { World } from './runtime';
 
 const APART: ActivityId[] = ['talk', 'coffee', 'walk', 'play'];
@@ -84,6 +85,7 @@ export class ContextMenu {
     this.el.className = 'td-menu';
     this.el.hidden = true;
     document.body.appendChild(this.el);
+    makeScrollable(this.el);
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.el.hidden) return;
       if (this.stack.length > 1) this.back();
@@ -368,6 +370,8 @@ export class ContextMenu {
     w.renderer.extraHit.set('menu', [{ x: left - 4, y: top - 4, w: r.width + 8, h: r.height + 8 }]);
     // While the menu is open, a click anywhere else closes it — so capture the whole window.
     void native.setCapture(true);
+    // A page taller than the screen scrolls; the wheel only reaches a focused window.
+    if (overflows(el)) void native.focus();
     w.renderer.dirty = true;
     w.kick();
   }
