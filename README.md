@@ -19,6 +19,8 @@ Design yourself and your partner as pixel characters, then let them live on your
 - **✨ Make her / him vanish…** — any child, at any age: a puff of sparkles and they're gone, as if they never came (no goodbye, no memory). Asks first.
 - **🪢 A real whip.** It's drawn on the screen and follows your mouse: a leather handle in your hand and a braided lash that **swings and trails behind as you move**, with a small aim mark where it will land. A click **snaps** the lash up and over onto that spot (crack, flash, POW). It works on the kids too — a baby cries and gets rocked (*«إلا البيبي!!»*), a toddler runs crying to mum, a teen throws a slipper back — and their parents are not happy about it.
 
+**v0.10.1** — the menu scrolls: a page taller than the screen now scrolls with the mouse wheel / trackpad, or by dragging it up and down.
+
 ## New in v0.9 — 👨‍👩‍👦 family life
 
 - **Play with your child at every age.** Right-click either parent → **👶 your child's name ▸**. The parent you clicked does it:
