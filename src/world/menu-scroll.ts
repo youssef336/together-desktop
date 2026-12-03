@@ -13,24 +13,17 @@ const DRAG_SLOP = 6;
 const LINE = 16;
 
 /**
- * Room kept free at the bottom of the screen for the menu. An auto-hiding Dock (macOS) or
- * taskbar (Windows) is not part of the work area, so the world window reaches the screen edge —
- * and the Dock slides up over the menu as soon as the cursor gets near it.
+ * The menu's top and height cap for a viewport (8px margins). menuH must be the unscaled height
+ * (offsetHeight): the menu pops in from scale(0.6).
  */
-export function bottomGuard(userAgent: string): number {
-  return /Mac/.test(userAgent) ? 84 : 48;
-}
-
-/** The menu's top and height cap for a viewport, keeping 8px margins and the bottom guard. */
 export function menuFrame(
   viewportH: number,
   menuH: number,
   anchorY: number,
-  guard: number,
 ): { top: number; maxHeight: number } {
-  const maxHeight = Math.max(120, viewportH - 16 - guard);
+  const maxHeight = Math.max(120, viewportH - 16);
   const h = Math.min(menuH, maxHeight);
-  const top = Math.max(8, Math.min(anchorY - h / 2, viewportH - guard - h - 8));
+  const top = Math.max(8, Math.min(anchorY - h / 2, viewportH - h - 8));
   return { top, maxHeight };
 }
 
