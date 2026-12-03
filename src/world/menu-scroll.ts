@@ -12,6 +12,28 @@ const DRAG_SLOP = 6;
 /** Pixels per wheel "line" (Firefox-style deltaMode 1). */
 const LINE = 16;
 
+/**
+ * Room kept free at the bottom of the screen for the menu. An auto-hiding Dock (macOS) or
+ * taskbar (Windows) is not part of the work area, so the world window reaches the screen edge —
+ * and the Dock slides up over the menu as soon as the cursor gets near it.
+ */
+export function bottomGuard(userAgent: string): number {
+  return /Mac/.test(userAgent) ? 84 : 48;
+}
+
+/** The menu's top and height cap for a viewport, keeping 8px margins and the bottom guard. */
+export function menuFrame(
+  viewportH: number,
+  menuH: number,
+  anchorY: number,
+  guard: number,
+): { top: number; maxHeight: number } {
+  const maxHeight = Math.max(120, viewportH - 16 - guard);
+  const h = Math.min(menuH, maxHeight);
+  const top = Math.max(8, Math.min(anchorY - h / 2, viewportH - guard - h - 8));
+  return { top, maxHeight };
+}
+
 export function overflows(el: HTMLElement): boolean {
   return el.scrollHeight > el.clientHeight + 1;
 }
