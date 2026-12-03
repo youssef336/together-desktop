@@ -36,6 +36,8 @@ async function boot(): Promise<void> {
   window.addEventListener('keydown', (e) => e.key === 'Escape' && w.whip.on && w.whip.toggle(false));
   w.onRender = () => choice.place();
   wireInput(canvas, w, menu, games, talk);
+  // Dev only: the world, for poking at it from the console (and the screenshot tests).
+  if (import.meta.env.DEV) (window as unknown as { __world?: World }).__world = w;
   // While the pointer is over the world itself we know exactly where it is (mischief needs it).
   window.addEventListener('pointermove', (e) => w.mischief.onCursor(e.clientX, e.clientY));
   await document.fonts.load('16px "Pixelify Sans"').catch(() => undefined);

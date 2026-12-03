@@ -1,417 +1,367 @@
 import type { ActivityId } from '../domain/personality';
-import { isNaughty, type MischiefPace, type MischiefPrefs, mischiefOf, PACE_LABEL } from '../domain/mischief';
-import { SPEECH_LABEL, SPEECH_LANGS } from '../domain/speech';
-import {
-  CYCLE_CHOICES, cycleLabel, fixSeason, SEASON_LABEL, SEASONS, type SeasonPrefs, seasonPrefsOf, startCycle, WEATHER_LABEL, WEATHER_LEVELS,
-} from '../domain/season';
+import { type Feature, FEATURE_LABEL, LEVEL_OF, MAX_LEVEL, progress, QUEST, type QuestId } from '../domain/closeness';
+import { AGE_LABEL, canSplit, childGrowth, childNextAge, type Custody } from '../domain/story';
 import { LEAF_JUMP, SNOWBALL_FIGHT } from '../engine/seasonal';
-import { isNameLocked } from '../domain/templates';
 import { ACTIVITIES } from '../engine/activities';
 import type { Actor } from '../engine/actor';
 import type { ClipId } from '../engine/clips';
-import { openMain, world as native } from '../platform/bridge';
+import { world as native } from '../platform/bridge';
+import type { Animal } from './animals';
+import { awayLabel, type Baby } from './baby';
+import { childPlays } from './child-play';
 import type { GameController } from './games/controller';
 import { GAMES } from './games/registry';
 import { GAME_IDS } from './games/types';
 import type { Interactions } from './interact';
+import { Kit, type Tile } from './menu-kit';
+import { animalMenu, morePage } from './menu-more';
 import type { World } from './runtime';
-import type { Animal } from './animals';
-import { ADOPTABLE } from '../domain/pets';
-import { can, FEED_GAIN, FOOD_LABEL, PLAY_GAIN, PLAY_LABEL, SPECIAL, UNLOCK, waitFor } from '../domain/bond';
-import { SPECIES } from '../pixel/animals';
-import { ANIMAL_LABEL } from '../domain/pets';
-import { OCCASION_LABEL, OCCASIONS } from '../domain/occasions';
-import { type Feature, FEATURE_LABEL, LEVEL_OF, MAX_LEVEL, progress, QUEST } from '../domain/closeness';
-import { AGE_LABEL, babyAge, canSplit, type Custody, growth, nextAge } from '../domain/story';
-import { awayLabel } from './baby';
-import { childPlays } from './child-play';
 
-const APART_MENU: ActivityId[] = ['talk', 'coffee', 'walk', 'play'];
-
+const APART: ActivityId[] = ['talk', 'coffee', 'walk', 'play'];
 const QUICK: ActivityId[] = ['hug', 'coffee', 'talk', 'dance'];
-const FULL: ActivityId[] = ['talk', 'hug', 'dance', 'walk', 'coffee', 'play', 'sit', 'sleep'];
-const SOLO: { clip: ClipId; label: string }[] = [
-  { clip: 'wave', label: 'Wave' },
-  { clip: 'jump', label: 'Jump' },
-  { clip: 'cheer', label: 'Cheer' },
-  { clip: 'think', label: 'Look around' },
-  { clip: 'sit', label: 'Sit' },
+const TOGETHER: ActivityId[] = ['hug', 'dance', 'walk', 'coffee', 'play', 'sit', 'sleep'];
+/** Short names for the tiles (the full name is the tooltip). */
+const SHORT: Partial<Record<ActivityId, string>> = {
+  talk: 'Talk', hug: 'Hug', dance: 'Dance', walk: 'Walk', coffee: 'Coffee', play: 'R·P·S', sit: 'Sit', sleep: 'Nap',
+};
+const MOVES: { clip: ClipId; emoji: string; label: string }[] = [
+  { clip: 'wave', emoji: '👋', label: 'Wave' },
+  { clip: 'jump', emoji: '🦘', label: 'Jump' },
+  { clip: 'cheer', emoji: '🎉', label: 'Cheer' },
+  { clip: 'think', emoji: '👀', label: 'Look around' },
+  { clip: 'sit', emoji: '🪑', label: 'Sit' },
 ];
+const QUEST_EMOJI: Record<QuestId, string> = { talk: '💬', activity: '💞', game: '🎮', build: '⛄', animal: '🐾', poke: '👆', star: '⭐' };
+
+type Page = (k: Kit) => void;
+
+/** "🍼  Feed the baby" → ['🍼', 'Feed the baby']. */
+export function splitLabel(label: string): [string, string] {
+  const m = /^(\S+)\s+(.*)$/.exec(label);
+  return m ? [m[1]!, m[2]!] : ['•', label];
+}
+
+export function kidEmoji(kid: Baby): string {
+  const g = kid.girl;
+  switch (kid.age) {
+    case 'infant':
+      return '👶';
+    case 'toddler':
+      return '🧒';
+    case 'child':
+      return g ? '👧' : '👦';
+    case 'teen':
+      return g ? '👱‍♀️' : '👱';
+    case 'adult':
+      return g ? '👩' : '👨';
+    default:
+      return '🧒';
+  }
+}
 
 /**
  * The right-click / double-click menu, drawn as DOM inside the world window. Its rectangle is
- * added to the hitboxes so clicks on it are not passed through to the desktop.
+ * added to the hitboxes so clicks on it are not passed through to the desktop. Pages: the main
+ * one (their bar, today's quests, what to do together, the family), and inner pages with a back
+ * arrow (games, a child, more…) — so nothing is ever one long list.
  */
 export class ContextMenu {
   private el: HTMLDivElement;
   private games: GameController | null = null;
-  private talk: Interactions | null = null;
+  talk: Interactions | null = null;
+  private stack: Page[] = [];
+  private anchor = { x: 0, y: 0 };
+  /** Who plays with the kids from a child's menu (null = whoever is free and nearest). */
+  private player: 'mum' | 'dad' | null = null;
 
   attach(games: GameController, talk: Interactions): void {
     this.games = games;
     this.talk = talk;
   }
 
-  constructor(private readonly w: World) {
+  constructor(readonly w: World) {
     this.el = document.createElement('div');
     this.el.className = 'td-menu';
     this.el.hidden = true;
     document.body.appendChild(this.el);
-    window.addEventListener('keydown', (e) => e.key === 'Escape' && this.close());
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || this.el.hidden) return;
+      if (this.stack.length > 1) this.back();
+      else this.close();
+    });
   }
 
   get isOpen(): boolean {
     return !this.el.hidden;
   }
 
-  open(actor: Actor, x: number, y: number, kind: 'quick' | 'full'): void {
-    const w = this.w;
-    const el = this.el;
-    el.replaceChildren();
-    const name = document.createElement('div');
-    name.className = 'td-menu-title';
-    name.textContent = actor.character.nickname || actor.character.name;
-    el.appendChild(name);
-
-    const item = (label: string, fn: () => void, opts: { checked?: boolean } = {}) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = (opts.checked ? '✓ ' : '') + label;
-      b.addEventListener('click', () => {
-        this.close();
-        fn();
-      });
-      el.appendChild(b);
-    };
-    const sep = () => el.appendChild(Object.assign(document.createElement('hr'), {}));
-    /** An item that stays 🔒 (greyed, with the level it opens at) until the ⭐ bar gets there. */
-    const gated = (feature: string, label: string, fn: () => void, opts: { checked?: boolean } = {}) => {
-      if (w.closeness.allowed(feature)) return item(label, fn, opts);
-      const f = feature as Feature;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.disabled = true;
-      b.textContent = `🔒 ${label.replace(/^\S+\s+/, '')}  (Lv ${LEVEL_OF[f]})`;
-      el.appendChild(b);
-    };
-    // Your ⭐ bar with them, right under their name.
-    {
-      const p = progress(w.closeness.xp);
-      const bar = document.createElement('div');
-      bar.className = 'td-trust td-star';
-      const fill = document.createElement('span');
-      fill.style.width = `${p.fill * 100}%`;
-      if (p.level >= MAX_LEVEL) fill.className = 'full';
-      bar.appendChild(fill);
-      const hint = document.createElement('div');
-      hint.className = 'td-menu-hint';
-      hint.textContent = p.level >= MAX_LEVEL
-        ? `⭐ Lv ${p.level} — everything is open ❤️`
-        : `⭐ Lv ${p.level}  ·  ${p.xpIntoLevel}/${p.xpForLevel}  ·  next: ${p.next.map((f) => FEATURE_LABEL[f].en).join(', ')}`;
-      el.append(bar, hint);
-      // 🐞 Developer glitch: three quick clicks on the bar = next level.
-      let taps: number[] = [];
-      bar.style.cursor = 'pointer';
-      bar.addEventListener('click', () => {
-        const now = performance.now();
-        taps = [...taps.filter((t) => now - t < 800), now];
-        if (taps.length >= 3) {
-          taps = [];
-          this.close();
-          w.closeness.cheat();
-        }
-      });
-      const d = w.closeness.daily;
-      if (d.quests.length) {
-        const qs = document.createElement('div');
-        qs.className = 'td-menu-hint';
-        qs.textContent = `📋 Today${d.streak > 1 ? ` (🔥${d.streak} days)` : ''}: ` + d.quests
-          .map((q) => `${d.done.includes(q) ? '✅' : '▫️'} ${QUEST[q].en} ${d.done.includes(q) ? '' : `${d.counts[q] ?? 0}/${QUEST[q].target}`}`)
-          .join(' · ');
-        el.append(qs);
-      }
-    }
-
-    const couple = w.actors.length === 2;
-    const sub = (label: string, build: () => void) => item(`${label} ▸`, () => {
-      this.open(actor, x, y, 'full');
-      el.replaceChildren(name);
-      build();
-      this.reposition(x, y);
-    });
-    item('💬  Talk to me', () => void this.talk?.ask(actor));
-    gated('whip', w.whip.on ? '🪢  Put the whip away (Esc)' : '🪢  Whip', () => w.whip.toggle());
-    sub('🎮  Play with me', () => {
-      for (const id of GAME_IDS) {
-        const g = GAMES[id];
-        const best = w.settings.highScores[id];
-        gated(id, `${g.emoji}  ${g.title}${best ? `  (best ${best})` : ''}`, () => this.games?.start(id, actor.id));
-      }
-    });
-    sep();
-    const apart = w.story.apart;
-    if (couple && apart) {
-      const hint = document.createElement('div');
-      hint.className = 'td-menu-hint';
-      hint.textContent = '💔 Divorced — every talk or coffee brings them a little closer again.';
-      el.appendChild(hint);
-    }
-    for (const id of apart ? APART_MENU : kind === 'quick' ? QUICK : FULL) {
-      if (!couple) break;
-      const def = ACTIVITIES[id];
-      gated(id, `${def.emoji}  ${def.label}`, () => w.startActivity(id, actor.id));
-    }
-    // A fight always ends in making up (engine/fight.ts).
-    if (kind === 'full' && couple) gated('fight', '😤  Pick a fight (then make up)', () => w.startActivity('fight', actor.id));
-    if (kind === 'full' && couple) {
-      const st = w.story.story;
-      const next = { dating: '💍  Propose now', engaged: '👰  The wedding, now', married: '🤰  Good news…', expecting: '👶  The baby is coming', divorced: '💞  Get back together', parents: null }[st.stage];
-      if (next) gated('story-now', next, () => w.story.playNext());
-      if (canSplit(st)) {
-        const engaged = st.stage === 'engaged';
-        const label = engaged ? '💔  Call off the engagement' : '💔  Get divorced';
-        if (!w.closeness.allowed('story-now')) gated('story-now', label, () => {});
-        else sub(label, () => {
-          const hint = document.createElement('div');
-          hint.className = 'td-menu-hint';
-          hint.textContent = engaged
-            ? 'Sure? The ring goes back and they start over from dating.'
-            : `Sure? They'll live apart${babyAge(st) !== 'none' ? ` and you'll choose who ${w.story.childName} lives with` : ''}. Talks and coffees can bring them back together.`;
-          el.appendChild(hint);
-          item(engaged ? '💔  Yes, call it off' : '💔  Yes, divorce', () => w.story.splitUp(actor));
-          item('Cancel', () => {});
-        });
-      }
-    }
-    if (kind === 'full') this.childMenu(actor, sub, item, sep);
-    if (couple && !apart && w.season === 'winter') gated('season-fun', `${SNOWBALL_FIGHT.emoji}  ${SNOWBALL_FIGHT.label}`, () => w.startActivity(SNOWBALL_FIGHT.id, actor.id));
-    if (couple && !apart && w.season === 'autumn') gated('season-fun', `${LEAF_JUMP.emoji}  ${LEAF_JUMP.label}`, () => w.startActivity(LEAF_JUMP.id, actor.id));
-    if (kind === 'full') {
-      sep();
-      for (const s of SOLO) item(s.label, () => actor.animator.play(s.clip, { force: true }));
-      sep();
-      if (!w.closeness.allowed('mischief')) gated('mischief', '😈  Mischief', () => {});
-      else sub('😈  Mischief', () => {
-        const prefs = mischiefOf(w.settings, actor.id);
-        const set = (patch: Partial<MischiefPrefs>) => this.setMischief(actor, { ...prefs, ...patch });
-        item('Grab my mouse and run', () => set({ grab: !prefs.grab }), { checked: prefs.grab });
-        item('Close my browser tab', () => set({ tab: !prefs.tab }), { checked: prefs.tab });
-        sep();
-        for (const pace of Object.keys(PACE_LABEL) as MischiefPace[]) {
-          item(PACE_LABEL[pace], () => set({ pace }), { checked: prefs.pace === pace });
-        }
-        if (isNaughty(prefs)) {
-          sep();
-          item('Do it now! 😈', () => void w.mischief.start(actor));
-        }
-      });
-      if (!isNameLocked(actor.character)) item('✏️  Rename…', () => void this.talk?.rename(actor));
-      item('Edit character…', () => void openMain(`editor:${actor.id}`));
-      item('Change couple…', () => void openMain('couple'));
-      item('Settings…', () => void openMain('settings'));
-      sep();
-      sub('🐾  Animals', () => {
-        const partner = w.actors.find((a) => a !== actor);
-        const dog = w.animals.dogFor(actor) ?? w.animals.anyDog();
-        if (dog && partner) {
-          const pn = partner.character.nickname || partner.character.name;
-          const ok = can(w.animals.bond('dog'), 'special');
-          item(ok ? `🐶  Make ${w.animals.label(dog)} bite ${pn} 😈` : `🔒  Make the dog bite ${pn} (dog trust 100%)`, () => ok && w.animals.sicDog(actor, partner));
-        }
-        for (const a of w.animals.list.filter((x) => x.species === 'dog' || x.species === 'cat')) {
-          item(`🐾  Pet ${w.animals.label(a)}`, () => w.animals.pet(a, actor));
-        }
-        sep();
-        for (const sp of SPECIES) {
-          const l = ANIMAL_LABEL[sp];
-          item(`${l.emoji}  Call a ${l.en}  (❤️ ${Math.round(w.animals.bond(sp).trust)}%)`, () => w.animals.callOne(sp));
-        }
-        sep();
-        item('Animals visit now and then', () => void w.patchSettings({ animalsOn: !w.settings.animalsOn }), { checked: w.settings.animalsOn });
-      });
-      sub(`🌦  Season: ${SEASON_LABEL[w.season]}`, () => {
-        const p = seasonPrefsOf(w.settings.season);
-        const set = (next: SeasonPrefs) => void w.patchSettings({ season: next });
-        item('📅  Real calendar', () => set({ ...p, mode: 'calendar' }), { checked: p.mode === 'calendar' });
-        item(`🔄  Change by itself (every ${cycleLabel(p.cycleMinutes)})`, () => set(startCycle(p, p.cycleMinutes)), { checked: p.mode === 'cycle' });
-        if (p.mode === 'cycle') {
-          for (const m of CYCLE_CHOICES) item(`      every ${cycleLabel(m)}`, () => set(startCycle(p, m)), { checked: p.cycleMinutes === m });
-        }
-        sep();
-        for (const season of SEASONS) {
-          item(`Always ${SEASON_LABEL[season]}`, () => set(fixSeason(p, season)), { checked: p.mode === 'fixed' && p.fixed === season });
-        }
-        sep();
-        for (const lv of WEATHER_LEVELS) item(`Weather: ${WEATHER_LABEL[lv]}`, () => set({ ...p, weather: lv }), { checked: p.weather === lv });
-        item('👕  Seasonal clothes', () => set({ ...p, outfits: !p.outfits }), { checked: p.outfits });
-        sep();
-        for (const o of OCCASIONS) item(`Celebrate now: ${OCCASION_LABEL[o]}`, () => w.occasions.previewNow(o), { checked: w.occasions.current === o });
-        if (w.weather.snowDepth > 0.3 || w.weather.leafDepth > 0.3 || w.toys.any) {
-          item('🧹  Sweep the ground', () => {
-            w.weather.clearAll();
-            w.toys.clear();
-            w.renderer.dirty = true;
-            w.kick();
-          });
-        }
-      });
-      sub(`🗣  They speak: ${SPEECH_LABEL[w.settings.speech ?? 'eg']}`, () => {
-        for (const lang of SPEECH_LANGS) {
-          item(SPEECH_LABEL[lang], () => void w.patchSettings({ speech: lang }), { checked: (w.settings.speech ?? 'eg') === lang });
-        }
-      });
-      item('Lock positions', () => void w.patchSettings({ locked: !w.settings.locked }), { checked: w.settings.locked });
-      item(w.settings.paused ? 'Resume' : 'Pause', () => void w.patchSettings({ paused: !w.settings.paused }));
-      if (w.couple) {
-        const side = w.couple.characterAId === actor.id ? 'a' : 'b';
-        if (couple) {
-          const partner = w.actors.find((a) => a !== actor)!;
-          item(`Send ${partner.character.nickname || partner.character.name} away`, () => void w.setShow(side));
-          item('Only show the other one', () => void w.setShow(side === 'a' ? 'b' : 'a'));
-        } else {
-          item('Bring my partner back ♥', () => void w.setShow('both'));
-        }
-      }
-      item('Hide characters', () => void native.hide());
-    } else {
-      sep();
-      item('More…', () => this.open(actor, x, y, 'full'));
-    }
-
-    const credit = document.createElement('div');
-    credit.className = 'td-menu-credit';
-    credit.textContent = 'Bello Together ♥';
-    el.appendChild(credit);
-    el.hidden = false;
-    el.scrollTop = 0;
-    this.reposition(x, y);
+  // ── Navigation ─────────────────────────────────────────────────────────
+  private show(x: number, y: number, page: Page): void {
+    this.onClose?.();
+    this.onClose = null;
+    this.anchor = { x, y };
+    this.stack = [page];
+    this.render();
   }
 
-  /** Their child: grow up now, send away / bring home, who they live with. */
-  private childMenu(
-    actor: Actor,
-    sub: (label: string, build: () => void) => void,
-    item: (label: string, fn: () => void, opts?: { checked?: boolean }) => void,
-    sep: () => void,
-  ): void {
+  /** Opens an inner page (it gets a back arrow). */
+  go(page: Page): void {
+    this.stack.push(page);
+    this.render();
+  }
+
+  back(): void {
+    if (this.stack.length > 1) this.stack.pop();
+    this.render();
+  }
+
+  /** Redraws the page on top (after a toggle that keeps the menu open). */
+  refresh(): void {
+    if (!this.el.hidden) this.render();
+  }
+
+  private render(): void {
+    const page = this.stack[this.stack.length - 1];
+    if (!page) return;
+    this.el.replaceChildren();
+    page(new Kit(this.el, () => this.close()));
+    this.el.hidden = false;
+    this.el.scrollTop = 0;
+    this.reposition(this.anchor.x, this.anchor.y);
+  }
+
+  /** The back arrow for inner pages. */
+  get backFn(): (() => void) | undefined {
+    return this.stack.length > 1 ? () => this.back() : undefined;
+  }
+
+  /** A locked feature: the level it opens at (undefined = open). */
+  lock(feature: string): string | undefined {
+    return this.w.closeness.allowed(feature) ? undefined : `Lv ${LEVEL_OF[feature as Feature]}`;
+  }
+
+  name(a: Actor): string {
+    return a.character.nickname || a.character.name;
+  }
+
+  // ── A character ────────────────────────────────────────────────────────
+  open(actor: Actor, x: number, y: number, kind: 'quick' | 'full'): void {
+    this.show(x, y, (k) => this.mainPage(k, actor, kind));
+  }
+
+  private mainPage(k: Kit, actor: Actor, kind: 'quick' | 'full'): void {
+    const w = this.w;
+    const couple = w.actors.length === 2;
+    const apart = w.story.apart;
+    const p = progress(w.closeness.xp);
+    const max = p.level >= MAX_LEVEL;
+    k.header(this.name(actor), { badge: `⭐ Lv ${p.level}`, back: this.backFn });
+    const bar = k.bar(p.fill, { full: max });
+    // 🐞 Developer glitch: three quick clicks on the bar = next level.
+    let taps: number[] = [];
+    bar.style.cursor = 'pointer';
+    bar.addEventListener('click', () => {
+      const now = performance.now();
+      taps = [...taps.filter((t) => now - t < 800), now];
+      if (taps.length >= 3) {
+        taps = [];
+        this.close();
+        w.closeness.cheat();
+      }
+    });
+    k.hint(max ? 'Everything is open ❤️' : `${p.xpIntoLevel}/${p.xpForLevel} · next: ${p.next.map((f) => FEATURE_LABEL[f].en).join(', ')}`);
+    const d = w.closeness.daily;
+    if (d.quests.length && kind === 'full') {
+      const chips = d.quests.map((q) => {
+        const done = d.done.includes(q);
+        return { text: `${QUEST_EMOJI[q]} ${done ? '✓' : `${d.counts[q] ?? 0}/${QUEST[q].target}`}`, title: QUEST[q].en, done };
+      });
+      if (d.streak > 1) chips.unshift({ text: `🔥 ${d.streak}`, title: `${d.streak} days in a row`, done: false });
+      k.chips(chips);
+    }
+
+    k.big([
+      { emoji: '💬', label: 'Talk to me', fn: () => void this.talk?.ask(actor) },
+      { emoji: '🪢', label: w.whip.on ? 'Put away' : 'Whip', fn: () => w.whip.toggle(), on: w.whip.on, locked: this.lock('whip'), title: w.whip.on ? 'Put the whip away (Esc)' : 'Whip' },
+      { emoji: '🎮', label: 'Play', fn: () => this.go((kk) => this.gamesPage(kk, actor)), nav: true, title: 'Play with me' },
+    ]);
+
+    if (couple) {
+      k.section(apart ? '💔 Divorced — talks and coffees help' : 'Together');
+      const ids = apart ? APART : kind === 'quick' ? QUICK : TOGETHER;
+      const tiles: Tile[] = ids.map((id) => {
+        const def = ACTIVITIES[id];
+        return { emoji: def.emoji, label: SHORT[id] ?? def.label, title: def.label, fn: () => w.startActivity(id, actor.id), locked: this.lock(id) };
+      });
+      if (kind === 'full' && !apart) {
+        tiles.push({ emoji: '😤', label: 'Fight', title: 'Pick a fight (then make up)', fn: () => w.startActivity('fight', actor.id), locked: this.lock('fight') });
+        const fun = w.season === 'winter' ? SNOWBALL_FIGHT : w.season === 'autumn' ? LEAF_JUMP : null;
+        if (fun) tiles.push({ emoji: fun.emoji, label: fun === SNOWBALL_FIGHT ? 'Snowballs' : 'Leaves', title: fun.label, fn: () => w.startActivity(fun.id, actor.id), locked: this.lock('season-fun') });
+      }
+      k.tiles(tiles);
+    }
+
+    if (kind === 'quick') {
+      k.row('☰', 'All options', () => this.go((kk) => this.mainPage(kk, actor, 'full')), { nav: true });
+      return;
+    }
+
+    if (couple) this.familySection(k, actor);
+
+    k.icons('Moves', MOVES.map((m) => ({ emoji: m.emoji, title: m.label, fn: () => actor.animator.play(m.clip, { force: true }) })));
+    k.divider();
+    k.row('⚙️', 'More', () => this.go((kk) => morePage(this, kk, actor)), { nav: true });
+    k.row(w.settings.paused ? '▶️' : '⏸', w.settings.paused ? 'Resume' : 'Pause', () => void w.patchSettings({ paused: !w.settings.paused }));
+    k.footer('Bello Together ♥');
+  }
+
+  /** Their story and their children. */
+  private familySection(k: Kit, actor: Actor): void {
     const w = this.w;
     const st = w.story.story;
-    const age = babyAge(st);
-    if (age === 'none') return;
-    const n = w.story.childName;
-    sub(`${AGE_LABEL[age].split(' ')[0]}  ${n}${st.childAway ? '  (away)' : ''}`, () => {
-      const next = nextAge(st);
-      const hint = document.createElement('div');
-      hint.className = 'td-menu-hint';
-      hint.textContent = next
-        ? `${AGE_LABEL[age]} · ${Math.round(growth(st) * 100)}% to ${AGE_LABEL[next]}`
-        : `${AGE_LABEL[age]} — all grown up ❤️`;
-      this.el.appendChild(hint);
-      if (!st.childAway) {
-        const busy = !w.story.kidPlay.canPlay(actor);
-        for (const p of childPlays(age)) {
-          if (busy) {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.disabled = true;
-            b.textContent = `${p.label}  (busy)`;
-            this.el.appendChild(b);
-          } else item(p.label, () => w.story.kidPlay.play(p.id, actor));
-        }
-        item(`🤗  Cuddle ${n}`, () => w.story.baby.click());
-        sep();
-        if (next) item(`🎂  Grow up now → ${AGE_LABEL[next]}`, () => w.story.growChild());
-      }
-      item(awayLabel(age, st.childAway, n), () => (st.childAway ? w.story.bringChildHome() : w.story.sendChildAway()));
-      if (st.stage === 'divorced') {
-        sep();
-        const opts: [Custody, string][] = [['mum', `Lives with mum 👩`], ['dad', `Lives with dad 👨`], ['both', 'A week each 🔁']];
-        for (const [c, label] of opts) item(label, () => w.story.setCustody(c), { checked: st.custody === c });
-      }
-    });
+    const steps: Record<string, [string, string] | null> = {
+      dating: ['💍', 'Propose now'], engaged: ['👰', 'The wedding, now'], married: ['🤰', 'Good news…'], expecting: ['👶', 'The baby is coming'], divorced: ['💞', 'Get back together'], parents: null,
+    };
+    const next = steps[st.stage] ?? null;
+    const kids = w.story.kids;
+    if (!next && !kids.length && !canSplit(st)) return;
+    k.section(kids.length > 1 ? `Family · ${kids.length} kids` : 'Family');
+    if (next) k.row(next[0], next[1], () => w.story.playNext(), { locked: this.lock('story-now') });
+    for (const kid of kids) {
+      const age = kid.age === 'none' ? 'infant' : kid.age;
+      const note = kid.child?.away ? 'away' : AGE_LABEL[age].replace(/^\S+\s+/, '');
+      k.row(kidEmoji(kid), `${kid.name}  ·  ${note}`, () => this.go((kk) => this.childPage(kk, kid)), { nav: true });
+    }
+    if (w.story.canHaveAnother && !w.story.apart) k.row('🤰', 'Another baby…', () => w.story.playNext(), { locked: this.lock('story-now') });
+    if (canSplit(st)) {
+      const engaged = st.stage === 'engaged';
+      k.row('💔', engaged ? 'Call off the engagement' : 'Get divorced', () => this.go((kk) => this.splitPage(kk, actor, engaged)), { nav: true, locked: this.lock('story-now') });
+    }
   }
 
+  private splitPage(k: Kit, actor: Actor, engaged: boolean): void {
+    const w = this.w;
+    const n = w.story.kids.length;
+    k.header(engaged ? 'Call it off?' : 'Divorce?', { back: this.backFn });
+    k.hint(
+      engaged
+        ? 'The ring goes back and they start over from dating.'
+        : `They'll live apart${n ? ` and you'll choose who ${w.story.childrenName} live${n > 1 ? '' : 's'} with` : ''}. Talks and coffees can bring them back together.`,
+    );
+    k.confirm({ label: engaged ? '💔 Call it off' : '💔 Divorce', fn: () => w.story.splitUp(actor) }, { label: 'Cancel', fn: () => this.back() });
+  }
+
+  private gamesPage(k: Kit, actor: Actor): void {
+    const w = this.w;
+    k.header('Play with me', { back: this.backFn });
+    k.tiles(
+      GAME_IDS.map((id) => {
+        const g = GAMES[id];
+        const best = w.settings.highScores[id];
+        return { emoji: g.emoji, label: g.title, title: best ? `${g.title} — best ${best}` : g.title, fn: () => this.games?.start(id, actor.id), locked: this.lock(id) };
+      }),
+      true,
+    );
+  }
+
+  // ── A child ────────────────────────────────────────────────────────────
+  /** A click on one of the children: their own menu. */
+  openChild(kid: Baby, x: number, y: number): void {
+    this.show(x, y, (k) => this.childPage(k, kid));
+  }
+
+  private childPage(k: Kit, kid: Baby): void {
+    const w = this.w;
+    const st = w.story.story;
+    const c = kid.child;
+    if (!c || kid.age === 'none') {
+      k.header('…', { back: this.backFn });
+      k.hint('Not here anymore.');
+      return;
+    }
+    const age = kid.age;
+    const next = childNextAge(st, c);
+    k.header(kid.name, { back: this.backFn, badge: AGE_LABEL[age].replace(/^\S+\s+/, ''), sub: kidEmoji(kid) });
+    k.bar(childGrowth(st, c), { tone: 'mint', full: !next });
+    k.hint(next ? `${Math.round(childGrowth(st, c) * 100)}% to ${AGE_LABEL[next].replace(/^\S+\s+/, '')}` : 'All grown up ❤️');
+
+    const away = c.away;
+    const suitorHere = w.story.suitors.forKid === kid;
+    if (!away && !suitorHere) {
+      const r = w.story.roles();
+      const parent = this.playerFor(kid);
+      if (r && w.actors.length === 2) {
+        k.choice('With', [
+          { text: '👩 Mum', on: parent === r.bride, fn: () => ((this.player = 'mum'), this.refresh()) },
+          { text: '👨 Dad', on: parent === r.groom, fn: () => ((this.player = 'dad'), this.refresh()) },
+        ]);
+      }
+      const busy = !parent || !w.story.kidPlay.canPlay(parent, kid);
+      k.tiles(
+        childPlays(age).map((p) => {
+          const [emoji, label] = splitLabel(p.label);
+          return { emoji, label: label.replace(/"/g, ''), title: label, fn: () => parent && w.story.kidPlay.play(p.id, parent, kid), locked: busy ? 'busy' : undefined };
+        }),
+        true,
+      );
+      k.row('🤗', `Cuddle ${kid.name}`, () => kid.click());
+      if (next) k.row('🎂', `Grow up now → ${AGE_LABEL[next]}`, () => w.story.growChild(kid));
+    }
+    if (suitorHere) k.hint(kid.girl ? '💐 Someone came to ask for her hand…' : '💍 Meeting the family…');
+
+    if (age === 'adult' && !away && !suitorHere) {
+      k.section(kid.girl ? 'Suitors' : 'Marriage');
+      const can = w.story.suitors.candidates().includes(kid) && !w.story.suitors.busy;
+      k.row(kid.girl ? '💐' : '💍', kid.girl ? 'Let a suitor come now' : 'He brings someone home', () => w.story.suitors.come(kid), { locked: can ? undefined : 'busy' });
+      if (kid.girl) {
+        k.row('🚪', 'Suitors come by themselves', () => void w.story.save({ suitorsOn: !st.suitorsOn }).then(() => this.refresh()), { checked: st.suitorsOn, stay: true });
+      }
+    }
+
+    k.section('More');
+    const [ae, al] = splitLabel(awayLabel(age, away, kid.name));
+    k.row(ae, al, () => (away ? w.story.bringChildHome(kid) : w.story.sendChildAway(kid)));
+    if (!away) k.row('🪢', w.whip.on ? 'Put the whip away' : 'Whip', () => w.whip.toggle(), { locked: this.lock('whip') });
+    if (st.stage === 'divorced') {
+      const opts: [Custody, string, string][] = [['mum', '👩', 'Lives with mum'], ['dad', '👨', 'Lives with dad'], ['both', '🔁', 'A week each']];
+      k.section(w.story.kids.length > 1 ? 'The kids live with' : 'Lives with');
+      for (const [cu, emoji, label] of opts) k.row(emoji, label, () => w.story.setCustody(cu), { checked: st.custody === cu });
+    }
+    k.row('✨', kid.girl ? 'Make her vanish…' : 'Make him vanish…', () => this.go((kk) => this.vanishPage(kk, kid)), { nav: true, danger: true });
+  }
+
+  private vanishPage(k: Kit, kid: Baby): void {
+    const they = kid.girl ? 'she' : 'he';
+    k.header(`${kid.name}?`, { back: this.backFn });
+    k.hint(`${kid.name} disappears in a puff of sparkles — as if ${they} never came. No goodbye, no memory, and it can't be undone.`);
+    k.confirm({ label: '✨ Vanish', fn: () => this.w.story.eraseChild(kid) }, { label: 'Cancel', fn: () => this.back() });
+  }
+
+  /** The parent who plays with a child: the one you picked, else the free one nearest them. */
+  private playerFor(kid: Baby): Actor | null {
+    const w = this.w;
+    const r = w.story.roles();
+    if (r && this.player) return this.player === 'mum' ? r.bride : r.groom;
+    const x = kid.where()?.x ?? 0;
+    const free = w.actors.filter((a) => a.mode === 'free');
+    const pool = free.length ? free : w.actors;
+    return [...pool].sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0] ?? null;
+  }
+
+  // ── An animal ──────────────────────────────────────────────────────────
   /** Right-click on an animal: your trust bar and what it unlocks. */
   openAnimal(a: Animal, x: number, y: number): void {
-    const w = this.w;
-    const el = this.el;
-    el.replaceChildren();
-    const bond = w.animals.bond(a.species);
-    const title = document.createElement('div');
-    title.className = 'td-menu-title';
-    title.textContent = `${w.animals.label(a)}  ·  ❤️ ${Math.round(bond.trust)}%`;
-    el.appendChild(title);
-    const bar = document.createElement('div');
-    bar.className = 'td-trust';
-    const fill = document.createElement('span');
-    fill.style.width = `${bond.trust}%`;
-    if (bond.trust >= 100) fill.className = 'full';
-    bar.appendChild(fill);
-    el.appendChild(bar);
-    const hint = document.createElement('div');
-    hint.className = 'td-menu-hint';
-    hint.textContent = bond.trust < 100 ? 'Feed it, then play with it, to fill the bar.' : 'It trusts you completely ❤️';
-    el.appendChild(hint);
-    const item = (label: string, fn: () => void, lock?: { need: number }) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      const locked = !!lock && bond.trust < lock.need;
-      b.textContent = locked ? `🔒 ${label}  (${lock!.need}%)` : label;
-      b.disabled = locked;
-      if (!locked) {
-        b.addEventListener('click', () => {
-          this.close();
-          fn();
-        });
-      }
-      el.appendChild(b);
-    };
-    const sep = () => el.appendChild(document.createElement('hr'));
-    w.animals.showBar(a, 9999);
-    const now = Date.now();
-    const feedWait = waitFor(bond, 'feed', now);
-    item(feedWait ? `${FOOD_LABEL[a.species]}  (in ${feedWait}s)` : `${FOOD_LABEL[a.species]}  +${FEED_GAIN}`, () => w.animals.youFeed(a));
-    const playWait = waitFor(bond, 'play', now);
-    item(playWait && can(bond, 'play') ? `${PLAY_LABEL[a.species]}  (in ${playWait}s)` : `${PLAY_LABEL[a.species]}  +${PLAY_GAIN}`, () => w.animals.youPlay(a), { need: UNLOCK.play });
-    item('📣 Come here', () => w.animals.call(a, x), { need: UNLOCK.call });
-    item('✨ Do a trick', () => w.animals.trick(a), { need: UNLOCK.trick });
-    sep();
-    const sp = SPECIAL[a.species];
-    for (const v of w.actors) {
-      const n = v.character.nickname || v.character.name;
-      item(`${sp.emoji} ${sp.en} ${n}`, () => w.animals.special(a, v), { need: UNLOCK.special });
-    }
-    const near = [...w.actors].sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x));
-    const owner = w.actors.find((p) => p.id === a.pet?.ownerId) ?? near[0];
-    if (!a.pet && ADOPTABLE.includes(a.species) && owner) item('❤️ Keep it (give it a name)', () => w.animals.keep(a, owner), { need: UNLOCK.keep });
-    if (a.pet && owner) {
-      item('✏️ Rename…', () => void this.talk?.renameAnimal(a, owner));
-      item('👋 Let it go', () => void w.animals.release(a));
-    }
-    sep();
-    if (w.closeness.unlocked('whip')) item(w.whip.on ? '🪢 Put the whip away' : '🪢 Whip', () => w.whip.toggle());
-    else {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.disabled = true;
-      b.textContent = `🔒 Whip  (⭐ Lv ${LEVEL_OF.whip})`;
-      el.appendChild(b);
-    }
-    el.hidden = false;
-    this.reposition(x, y);
-    this.onClose = () => w.animals.showBar(a, 3);
+    this.w.animals.showBar(a, 9999);
+    this.show(x, y, (k) => animalMenu(this, k, a, x));
+    this.onClose = () => this.w.animals.showBar(a, 3);
   }
 
-  private setMischief(actor: Actor, prefs: MischiefPrefs): void {
-    const w = this.w;
-    void w.patchSettings({ mischief: { ...w.settings.mischief, [actor.id]: prefs } }).then(() => w.syncCursorFeed());
-  }
-
+  // ── Placement ──────────────────────────────────────────────────────────
   private reposition(x: number, y: number): void {
     const w = this.w;
     const el = this.el;
     const r = el.getBoundingClientRect();
-    const left = Math.min(x + 8, window.innerWidth - r.width - 8);
+    const left = Math.max(8, Math.min(x + 8, window.innerWidth - r.width - 8));
     const top = Math.max(8, Math.min(y - r.height / 2, window.innerHeight - r.height - 8));
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
@@ -422,11 +372,12 @@ export class ContextMenu {
     w.kick();
   }
 
-  private onClose: (() => void) | null = null;
+  onClose: (() => void) | null = null;
 
   close(): void {
     if (this.el.hidden) return;
     this.el.hidden = true;
+    this.stack = [];
     this.onClose?.();
     this.onClose = null;
     this.w.renderer.extraHit.delete('menu');

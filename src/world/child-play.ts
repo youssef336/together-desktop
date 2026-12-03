@@ -40,11 +40,15 @@ const PLAYS: Record<ChildAge, ChildPlay[]> = {
     { id: 'money', label: '💸  Pocket money' },
     { id: 'games', label: '🎮  Play video games' },
     { id: 'lecture', label: '🗣  A talk about grades' },
+    { id: 'drive', label: '🚗  Driving lesson' },
     { id: 'highfive', label: '✋  High five' },
   ],
   adult: [
     { id: 'coffee', label: '☕  Coffee together' },
     { id: 'hug', label: '🤗  A big hug' },
+    { id: 'walk', label: '🚶  A walk together' },
+    { id: 'cook', label: '🍲  Cook together' },
+    { id: 'selfie', label: '📸  Family selfie' },
     { id: 'marry', label: '💍  "When are you getting married?"' },
   ],
 };
@@ -59,47 +63,46 @@ export class ChildPlayer {
     private readonly story: StoryDirector,
   ) {}
 
-  private get baby(): Baby {
-    return this.story.baby;
+  /** Busy parents, a busy child and a child that's out can't play. */
+  canPlay(parent: Actor, kid: Baby): boolean {
+    return parent.mode === 'free' && !this.w.game && !!kid.where() && !kid.held && !this.busy.has(kid);
   }
 
-  /** Busy parents and a child that's out can't play. */
-  canPlay(parent: Actor): boolean {
-    return parent.mode === 'free' && !this.w.game && !!this.baby.where();
-  }
+  /** Children in the middle of something with a parent. */
+  private readonly busy = new Set<Baby>();
 
-  play(id: string, parent: Actor): void {
-    const age = this.baby.age;
-    if (age === 'none' || !this.canPlay(parent)) return;
+  play(id: string, parent: Actor, kid: Baby): void {
+    const age = kid.age;
+    if (age === 'none' || !this.canPlay(parent, kid)) return;
     const w = this.w;
-    if (age === 'infant') return this.infant(id, parent);
+    this.busy.add(kid);
+    if (age === 'infant') return this.infant(id, parent, kid);
     parent.mode = 'activity';
-    const at = this.baby.where()!;
+    const at = kid.where()!;
     // Walk over to the child first (the child turns to face them).
     const side = parent.x < at.x ? -1 : 1;
     const tx = at.x + side * w.px(age === 'adult' || age === 'teen' ? 16 : 13);
     parent.walkTo(tx, parent.y);
     const ms = (Math.abs(tx - parent.x) / (parent.speed * (w.scale / 3))) * 1000 + 300;
-    this.baby.goTo(at.x, 8);
+    kid.goTo(at.x, 8);
     this.later(ms, () => {
-      parent.faceTowards({ x: this.baby.x } as Actor);
-      this.baby.facing = parent.x < this.baby.x ? -1 : 1;
-      this.withChild(id, parent, age);
+      parent.faceTowards({ x: kid.x } as Actor);
+      kid.facing = parent.x < kid.x ? -1 : 1;
+      this.withChild(id, parent, age, kid);
     });
     w.kick();
   }
 
   // ── The baby (in someone's arms) ─────────────────────────────────────
-  private infant(id: string, parent: Actor): void {
+  private infant(id: string, parent: Actor, b: Baby): void {
     const w = this.w;
-    const b = this.baby;
     if (b.holder !== parent && !b.handTo(parent)) {
       // Lives with the other parent: they do it.
       parent = b.holder ?? parent;
     }
     const at = () => b.bundleAt() ?? { x: parent.x, y: parent.y - w.px(14) };
     parent.mode = 'activity';
-    const done = (ms: number) => this.later(ms, () => this.free(parent));
+    const done = (ms: number) => this.later(ms, () => this.free(parent, b));
     switch (id) {
       case 'feed': {
         parent.animator.play('rock', { force: true, then: 'rock' });
@@ -152,11 +155,10 @@ export class ChildPlayer {
   }
 
   // ── Toddler and up ───────────────────────────────────────────────────
-  private withChild(id: string, p: Actor, age: ChildAge): void {
+  private withChild(id: string, p: Actor, age: ChildAge, b: Baby): void {
     const w = this.w;
-    const b = this.baby;
-    const n = this.story.childName;
-    const girl = this.story.story.babyKind === 'girl';
+    const n = b.name;
+    const girl = b.girl;
     const dad = p === this.story.roles()?.groom;
     const mid = () => ({ x: (p.x + b.x) / 2, y: p.y });
     switch (id) {
@@ -177,7 +179,7 @@ export class ChildPlayer {
         this.later(4600, () => {
           b.say(age === 'toddler' ? L('Again! Again! ⚽', 'تاني! تاني! ⚽') : L('Goal!! 🥅', 'جووول!! 🥅'));
           b.animator.play('jump', { force: true });
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -189,7 +191,7 @@ export class ChildPlayer {
         this.later(4000, () => {
           w.effect('hearts', b.x, b.y - w.px(30), 1.5);
           b.say(L('Again! 🙌', 'تاني! 🙌'));
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -200,7 +202,7 @@ export class ChildPlayer {
         this.later(900, () => b.say(L('Hahaha stop! 😆', 'هههههه كفاية! 😆')));
         this.later(2600, () => {
           w.effect('hearts', mid().x, b.y - w.px(30), 1.5);
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -219,7 +221,7 @@ export class ChildPlayer {
           p.faceTowards({ x: b.x } as Actor);
           p.animator.play('surprise', { force: true, then: 'happy' });
           w.effect('sparkle', b.x, b.y - w.px(24), 1);
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -242,7 +244,7 @@ export class ChildPlayer {
             w.say(p, L('Still got it 😎', 'لسه فيا حيل 😎'));
             b.say(L('Not fair! 😤', 'مش عدل! 😤'));
           }
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -256,7 +258,7 @@ export class ChildPlayer {
           w.props.remove(book);
           w.effect('star', b.x, b.y - w.px(28), 1.2);
           w.say(p, L('That’s my smart one ⭐', 'شاطر يا حبيبي ⭐'));
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -267,7 +269,7 @@ export class ChildPlayer {
         this.later(350, () => w.effect('sparkle', mid().x, p.y - w.px(30), 0.8));
         this.later(1200, () => {
           b.say(age === 'teen' ? L('Ok that was kinda cool 😎', 'طيب دي كانت حلوة 😎') : L('Yeah! ✋', 'يس! ✋'));
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -279,7 +281,7 @@ export class ChildPlayer {
           const happy = amount !== '20' && amount !== '٢٠';
           b.say(happy ? (dad ? L('Best dad ever ❤️', 'أحسن أب في الدنيا ❤️') : L('Best mum ever ❤️', 'أحسن أم في الدنيا ❤️')) : L(`${amount}?! That’s nothing 🙄`, `${amount}؟! دي ما تجيبش حاجة 🙄`));
           b.animator.play(happy ? 'jump' : 'pout', { force: true });
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -297,7 +299,7 @@ export class ChildPlayer {
           w.props.remove(pad);
           w.props.remove(pad2);
           w.say(p, L('Rematch. Tomorrow. 😤', 'ماتش تاني. بكرة. 😤'));
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -311,7 +313,7 @@ export class ChildPlayer {
         this.later(4200, () => w.say(p, L('When I was your age… 👴', 'أنا وأنا قدك… 👴')));
         this.later(6200, () => {
           b.say(L('Can I go now? 😑', 'ممكن أمشي بقى؟ 😑'));
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -324,7 +326,7 @@ export class ChildPlayer {
         this.later(5200, () => {
           p.animator.play('idle', { force: true });
           b.animator.play('idle', { force: true });
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -336,7 +338,7 @@ export class ChildPlayer {
         this.later(3000, () => {
           p.animator.play('idle', { force: true });
           b.animator.play('idle', { force: true });
-          this.free(p);
+          this.free(p, b);
         });
         return;
       }
@@ -347,17 +349,85 @@ export class ChildPlayer {
           b.say(L('Not this again 🙄', dad ? 'يا بابا بقى 🙄' : 'يا ماما بقى 🙄'));
         });
         this.later(4400, () => w.say(p, L('I just want grandchildren 🥺', 'نفسي أشيل عيالك 🥺')));
-        this.later(6400, () => this.free(p));
+        const someone = w.rnd() < 0.4;
+        if (someone) this.later(6400, () => b.say(girl ? L('Actually… someone wants to come over 🙈', 'بصراحة… في حد عايز ييجي يتقدم 🙈') : L('Actually… I met someone 🙈', 'بصراحة… في واحدة في بالي 🙈')));
+        this.later(someone ? 8600 : 6400, () => {
+          this.free(p, b);
+          if (someone) this.story.suitors.come(b);
+        });
+        return;
+      }
+      case 'drive': {
+        const { left, right } = w.bounds;
+        const goal = b.x < (left + right) / 2 ? right - w.px(30) : left + w.px(30);
+        b.say(L('Can I drive? Pleeease 🚗', 'ممكن أسوق؟ بليييز 🚗'));
+        this.later(1800, () => {
+          w.say(p, L('Slowly! SLOWLY! 😰', 'براحة! براحة! 😰'));
+          p.walkTo(goal + (goal > b.x ? -1 : 1) * w.px(10), p.y, { run: true, then: 'dizzy' });
+          b.goTo(goal, 10);
+          w.effect('sweat', p.x + w.px(8), p.y - w.px(34), 2);
+        });
+        this.later(1800 + (Math.abs(goal - b.x) / (28 * (w.scale / 3))) * 1000 + 500, () => {
+          b.animator.play('cheer', { force: true });
+          b.say(L('I’m a natural 😎', 'أنا سواق بالفطرة 😎'));
+          w.say(p, L('My heart… 🫠', 'قلبي… 🫠'));
+          this.free(p, b);
+        });
+        return;
+      }
+      case 'walk': {
+        const { left, right } = w.bounds;
+        const goal = b.x < (left + right) / 2 ? right - w.px(60) : left + w.px(60);
+        b.say(girl ? L('Walk with me, like old times? 🚶‍♀️', 'نتمشى سوا زي زمان؟ 🚶‍♀️') : L('Walk with me, like old times? 🚶', 'نتمشى سوا زي زمان؟ 🚶'));
+        this.later(1200, () => {
+          p.walkTo(goal + (goal > b.x ? -1 : 1) * w.px(12), p.y, { then: 'happy' });
+          b.goTo(goal, 14);
+        });
+        this.later(2600, () => w.say(p, L('You were this small… 🤏🥹', 'كنت قد كده… 🤏🥹')));
+        this.later(5200, () => {
+          w.effect('hearts', mid().x, p.y - w.px(36), 2);
+          b.say(L('And you still worry like I am 😄', 'ولسه بتقلقوا عليا كإني صغير 😄'));
+          this.free(p, b);
+        });
+        return;
+      }
+      case 'selfie': {
+        b.animator.play('cheer', { force: true });
+        p.animator.play('happy', { force: true });
+        b.say(L('Family selfie! Say cheese 📸', 'سيلفي! قول تشيز 📸'));
+        this.later(1500, () => {
+          w.flash();
+          w.effect('sparkle', mid().x, p.y - w.px(34), 1);
+          w.say(p, dad ? L('Wait, is my chin okay? 😅', 'استنى، دقني باينة كويس؟ 😅') : L('Send it to me! 💕', 'ابعتهالي! 💕'));
+        });
+        this.later(3600, () => {
+          b.say(L('Posted ❤️ 128 likes already', 'نزلتها ❤️ ١٢٨ لايك'));
+          this.free(p, b);
+        });
+        return;
+      }
+      case 'cook': {
+        p.animator.play('think', { force: true });
+        b.say(L('Teach me your molokhia? 🍲', 'علّمني الملوخية بتاعتك؟ 🍲'));
+        w.effect('steam', mid().x, p.y - w.px(26), 5);
+        this.later(2400, () => w.say(p, L('The secret is the little gasp 😌', 'السر في الشهقة 😌')));
+        this.later(4400, () => {
+          b.animator.play('happy', { force: true });
+          b.say(L('Tastes like home 🥹', 'طعمها زي البيت 🥹'));
+          w.effect('hearts', mid().x, p.y - w.px(36), 1.5);
+          this.free(p, b);
+        });
         return;
       }
       default:
-        this.free(p);
+        this.free(p, b);
     }
   }
 
-  private free(p: Actor): void {
+  private free(p: Actor, b: Baby): void {
+    this.busy.delete(b);
     if (p.mode === 'activity') p.mode = 'free';
-    if (p.animator.clip === 'rock' && this.baby.holder !== p) p.animator.play('idle', { force: true });
+    if (p.animator.clip === 'rock' && !this.story.kids.some((k) => k.holder === p && k.age === 'infant')) p.animator.play('idle', { force: true });
     this.w.kick();
   }
 

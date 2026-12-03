@@ -90,8 +90,10 @@ Legend: `[x]` done and verified · `[~]` done, not yet verified on every platfor
 - [x] Winter: snow piling up, snowballs you can roll, stacking a snowman, snowball fights (v0.5)
 - [x] Autumn leaf piles; spring petals and butterflies (v0.5)
 - [x] Animals that visit (dog, cat, pigeons, penguin, squirrel), befriend / adopt, the dog bites (v0.6)
-- [x] The whip tool (v0.6)
+- [x] The whip tool (v0.6); drawn on the canvas with a swinging lash, works on the kids and on suitors (v0.10)
 - [x] Their story: proposal → wedding → news → pregnancy → stork + sebou → the child grows up (v0.6)
+- [x] More than one child, a menu per child, suitors and a daughter's wedding, make a child vanish (v0.10)
+- [x] The right-click menu as pages: header, quest chips, tiles, sections, ⚙️ More (v0.10)
 - [x] Water balloon fights, spring flowers, autumn gusts; Ramadan, Eid, Valentine's, New Year (v0.6)
 - [ ] Seasonal scenes (Halloween, winter)
 

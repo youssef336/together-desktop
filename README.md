@@ -8,6 +8,17 @@ Design yourself and your partner as pixel characters, then let them live on your
 
 *Each row is a different character, each column a pose (idle, breathing, walking, waving, cheering, hugging, holding a cup, sipping, sitting, surprised). None of it is a static image: the art is generated from the character's parts, so every animation fits every design.*
 
+## New in v0.10 — 🗂 a tidy menu, a big family, suitors and a real whip
+
+<p><img src="docs/menu.png" width="260" alt="The new right-click menu"> <img src="docs/menu-child.png" width="260" alt="A grown-up daughter's menu"></p>
+
+- **A new right-click menu.** No more one long list: their name and ⭐ level at the top, today's quests as small chips, three big buttons (💬 Talk · 🪢 Whip · 🎮 Play), the things to do together as a grid of tiles, the family as a short list, the moves (👋 🦘 🎉 👀 🪑) as one row of icons, and everything else under **⚙️ More** (grouped: Them · World · App). Inner pages have a **‹ back** arrow (Esc goes back too).
+- **Click a child** (left or right click) to open **their own menu**: their age bar, who plays with them (👩 Mum / 👨 Dad), everything for their age as tiles, cuddle, grow up now, send away / bring home, the whip. New things to do: 🚗 a driving lesson (teen); 🚶 a walk, 🍲 cooking together, 📸 a family selfie (grown up).
+- **More than one child.** Once you're parents, **🤰 Another baby…** (in the Family list, or Settings → Their story) brings the good news, the belly, the cravings and the stork again — up to 6 children. Each has a name, a look of their own, and grows up on their own clock; two babies are carried in both parents' arms. Older saves keep their child.
+- **💐 Suitors.** A grown-up daughter gets visits: a young man walks in with flowers, *«جاي أطلب إيد…»*, her dad asks what he does for a living (*«تيك توكر؟»* 😐) and you decide: **yes**, **no**, or **ask her**. Say no and he leaves (*«هرجع تاني ومعايا ماما»*); say yes and there's a wedding on the spot — white dress, suit, *«لولولولي!»*, a cake — then the two of them walk off the screen together, **for good**. Suitors come by themselves now and then (turn it off in her menu), or **💐 Let a suitor come now**. A grown-up son **brings someone home** the same way. Crack the whip at a suitor and he runs for his life.
+- **✨ Make her / him vanish…** — any child, at any age: a puff of sparkles and they're gone, as if they never came (no goodbye, no memory). Asks first.
+- **🪢 A real whip.** It's drawn on the screen and follows your mouse: a leather handle in your hand and a braided lash that **swings and trails behind as you move**, with a small aim mark where it will land. A click **snaps** the lash up and over onto that spot (crack, flash, POW). It works on the kids too — a baby cries and gets rocked (*«إلا البيبي!!»*), a toddler runs crying to mum, a teen throws a slipper back — and their parents are not happy about it.
+
 ## New in v0.9 — 👨‍👩‍👦 family life
 
 - **Play with your child at every age.** Right-click either parent → **👶 your child's name ▸**. The parent you clicked does it:
