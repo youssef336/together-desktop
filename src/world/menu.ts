@@ -15,7 +15,7 @@ import { GAME_IDS } from './games/types';
 import type { Interactions } from './interact';
 import { Kit, type Tile } from './menu-kit';
 import { animalMenu, morePage } from './menu-more';
-import { bottomGuard, makeScrollable, menuFrame, overflows } from './menu-scroll';
+import { makeScrollable, menuFrame, overflows } from './menu-scroll';
 import type { World } from './runtime';
 
 const APART: ActivityId[] = ['talk', 'coffee', 'walk', 'play'];
@@ -362,11 +362,12 @@ export class ContextMenu {
   private reposition(x: number, y: number): void {
     const w = this.w;
     const el = this.el;
-    const guard = bottomGuard(navigator.userAgent);
-    el.style.maxHeight = `${menuFrame(window.innerHeight, 0, y, guard).maxHeight}px`;
-    const r = el.getBoundingClientRect();
+    el.style.maxHeight = `${menuFrame(window.innerHeight, 0, y).maxHeight}px`;
+    // offsetWidth / offsetHeight, not getBoundingClientRect: the pop-in animation starts at
+    // scale(0.6), and a scaled measure put the menu 40% too low — off the bottom of the screen.
+    const r = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.max(8, Math.min(x + 8, window.innerWidth - r.width - 8));
-    const { top } = menuFrame(window.innerHeight, r.height, y, guard);
+    const { top } = menuFrame(window.innerHeight, r.height, y);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     w.renderer.extraHit.set('menu', [{ x: left - 4, y: top - 4, w: r.width + 8, h: r.height + 8 }]);

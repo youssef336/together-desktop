@@ -1,6 +1,6 @@
 [package]
 name = "together-desktop"
-version = "0.10.2"
+version = "0.10.3"
 description = "A little world for the two of you."
 authors = ["Bello"]
 edition = "2021"
