@@ -2,8 +2,11 @@ import { Baby } from './baby';
 import { ChildPlayer } from './child-play';
 import { type Appearance } from '../domain/appearance';
 import {
-  advance, babyAge, type BabyKind, bellyOf, canSplit, type Custody, growUp, LOVE_FOR, nextStep, reunite, split, type Story, storyOf, type StoryStep,
+  addChild, advance, babyAge, type BabyKind, bellyOf, canSplit, type Custody, growUp, LOVE_FOR, MAX_CHILDREN, nextStep, removeChild, renameChild, reunite, setAway, split,
+  type Story, storyOf, type StoryStep,
 } from '../domain/story';
+import { newId } from '../domain/models';
+import { Suitors } from './suitor';
 import { L, pick } from '../domain/speech';
 import { lookFor, type Special, styleOf } from '../domain/wardrobe';
 import type { Actor } from '../engine/actor';
@@ -25,16 +28,46 @@ export class StoryDirector {
   private savedAt = 0;
   /** Next "I miss them" line (child away, or divorced). */
   private missAt = 300;
-  readonly baby: Baby;
-  /** Playing with the child, by age (world/child-play.ts). */
+  /** Their children on the desktop, oldest first (one Baby per child). */
+  kids: Baby[] = [];
+  /** Playing with a child, by age (world/child-play.ts). */
   readonly kidPlay: ChildPlayer;
+  /** Suitors for a grown-up daughter, a bride for a grown-up son (world/suitor.ts). */
+  readonly suitors: Suitors;
   /** Set by the wiring: ask you things in a bubble. */
   askChoice: (by: Actor, text: string, options: { label: string; value: string }[]) => Promise<string | null> = async () => null;
   askText: (by: Actor, text: string, def: string) => Promise<string | null> = async () => null;
 
   constructor(private readonly w: World) {
-    this.baby = new Baby(w, this);
     this.kidPlay = new ChildPlayer(w, this);
+    this.suitors = new Suitors(w, this);
+  }
+
+  /** One Baby per child in the story, in the story's order. */
+  private syncKids(): void {
+    const ids = this.story.children.map((c) => c.id);
+    const have = new Map(this.kids.map((k) => [k.id, k]));
+    this.kids = ids.map((id) => have.get(id) ?? new Baby(this.w, this, id));
+  }
+
+  kid(id: string): Baby | null {
+    return this.kids.find((k) => k.id === id) ?? null;
+  }
+
+  /** The child under the pointer (the front-most one). */
+  kidAt(x: number, y: number): Baby | null {
+    for (let i = this.kids.length - 1; i >= 0; i--) if (this.kids[i]!.hitTest(x, y)) return this.kids[i]!;
+    return null;
+  }
+
+  /** A child is walking, flying or hiding (keeps the frame rate up). */
+  get kidsActive(): boolean {
+    return this.kids.some((k) => k.active) || this.suitors.active;
+  }
+
+  /** The children at home right now. */
+  get kidsHome(): Baby[] {
+    return this.kids.filter((k) => k.where());
   }
 
   sync(s: Partial<Story> | undefined): void {
@@ -42,11 +75,13 @@ export class StoryDirector {
     const next = storyOf(s);
     if (this.dirtyLove && next.stage === this.story.stage) next.love = Math.max(next.love, this.story.love);
     this.story = next;
+    this.syncKids();
     if (next.stageAt === 0 && next.enabled) void this.save({ stageAt: Date.now() });
   }
 
-  private save(patch: Partial<Story>): Promise<void> {
+  save(patch: Partial<Story>): Promise<void> {
     this.story = { ...this.story, ...patch };
+    this.syncKids();
     this.dirtyLove = false;
     this.savedAt = this.w.time;
     return this.w.patchSettings({ story: this.story });
@@ -103,7 +138,9 @@ export class StoryDirector {
   // ── Tick ───────────────────────────────────────────────────────────────
   update(dt: number): boolean {
     const w = this.w;
-    let changed = this.baby.update(dt);
+    let changed = false;
+    for (const k of this.kids) if (k.update(dt)) changed = true;
+    if (this.suitors.update(dt)) changed = true;
     if (!this.story.enabled || w.game) return changed;
     if (w.time >= this.checkAt) {
       this.checkAt = w.time + 6;
@@ -112,13 +149,14 @@ export class StoryDirector {
       if (step && this.canPlay()) this.play(step);
       else if (this.story.stage === 'expecting' && w.time >= this.cravingAt && this.canPlay()) this.craving();
       else if (w.time >= this.missAt && this.canPlay()) this.missing();
+      else if (this.canPlay()) this.suitors.maybeVisit();
     }
     // Belly size changes slowly; redraw now and then.
     if (this.story.stage === 'expecting' && Math.floor(w.time) % 30 === 0) changed = true;
     return changed;
   }
 
-  private canPlay(): boolean {
+  canPlay(): boolean {
     const w = this.w;
     return w.actors.length === 2 && !w.runner && !w.game && w.actors.every((a) => a.mode === 'free' && a.arrived) && !w.whip.sulking;
   }
@@ -402,8 +440,10 @@ export class StoryDirector {
           c.partner.animator.play('rock', { force: true, then: 'rock' });
           c.stage.effect('sparkle', c.partner.x, c.partner.y - c.stage.px(26), 1.5);
           const kind: BabyKind = this.story.babyKind ?? (c.stage.rnd() < 0.5 ? 'boy' : 'girl');
-          void this.save({ ...advance(this.story, 'parents'), babyKind: kind, childBornAt: Date.now(), childAway: false });
-          this.baby.born(c.partner);
+          const id = newId();
+          this.newborn = id;
+          void this.save(addChild(this.story, { id, name: null, kind, bornAt: Date.now() }));
+          this.kid(id)?.born(c.partner);
         }),
         this.say('partner', 'Look… so tiny 🥹', 'بص… صغنن أوي 🥹'),
         wait(2),
@@ -445,23 +485,28 @@ export class StoryDirector {
     };
   }
   private storkProp: ReturnType<World['props']['add']> | null = null;
+  /** The child the stork just brought (named next). */
+  private newborn: string | null = null;
 
   private async nameBaby(): Promise<void> {
     const r = this.roles();
-    if (!r) return;
-    const girl = this.story.babyKind === 'girl';
-    const name = await this.askText(r.bride, L('What do we name the baby? 👶', 'هنسمي البيبي إيه؟ 👶'), girl ? L('Lily', 'ليلى') : L('Adam', 'آدم'));
-    await this.save({ babyName: name?.trim() || (girl ? L('Lily', 'ليلى') : L('Adam', 'آدم')) });
-    this.sebou();
+    const kid = this.newborn ? this.kid(this.newborn) : null;
+    if (!r || !kid) return;
+    const girl = kid.girl;
+    const taken = new Set(this.story.children.map((c) => c.name));
+    const def = (girl ? [L('Lily', 'ليلى'), L('Nour', 'نور'), L('Sara', 'سارة'), L('Mariam', 'مريم'), L('Farida', 'فريدة'), L('Salma', 'سلمى')] : [L('Adam', 'آدم'), L('Omar', 'عمر'), L('Youssef', 'يوسف'), L('Ali', 'علي'), L('Karim', 'كريم'), L('Hamza', 'حمزة')]).find((n) => !taken.has(n)) ?? (girl ? 'Lily' : 'Adam');
+    const name = await this.askText(r.bride, L('What do we name the baby? 👶', 'هنسمي البيبي إيه؟ 👶'), def);
+    await this.save(renameChild(this.story, kid.id, name?.trim() || def));
+    this.sebou(kid);
   }
 
   /** The sebou: a week-old baby, candles and «اسمع كلام أمك». */
-  private sebou(): void {
+  private sebou(kid: Baby): void {
     const w = this.w;
     const r = this.roles();
     if (!r) return;
     const { groom, bride } = r;
-    const n = this.story.babyName ?? '';
+    const n = kid.name;
     w.say(groom, L(`Welcome, ${n}! 🕯️`, `أهلاً يا ${n}! 🕯️`));
     for (const [i, x] of [bride.x - w.px(22), (bride.x + groom.x) / 2, groom.x + w.px(22)].entries()) {
       window.setTimeout(() => w.props.add('lantern', x, bride.y - w.px(34), 12), i * 300);
@@ -482,8 +527,9 @@ export class StoryDirector {
     return this.story.enabled && this.story.stage === 'divorced';
   }
 
-  get childName(): string {
-    return this.story.babyName ?? (this.story.babyKind === 'girl' ? L('our girl', 'بنتنا') : L('our boy', 'ابننا'));
+  /** "our children" — or the one child's name. */
+  get childrenName(): string {
+    return this.kids.length === 1 ? this.kids[0]!.name : L('the kids', 'العيال');
   }
 
   /** `by` ends it (an engagement is called off, a marriage ends in a divorce). */
@@ -498,9 +544,30 @@ export class StoryDirector {
   }
 
   /** Skip ahead to the child's next birthday (the baby module plays it). */
-  growChild(): void {
-    const next = growUp(this.story);
-    if (next !== this.story) void this.save({ childBornAt: next.childBornAt });
+  growChild(kid: Baby): void {
+    const next = growUp(this.story, kid.id);
+    if (next !== this.story) void this.save({ children: next.children });
+  }
+
+  /** Room for another baby? */
+  get canHaveAnother(): boolean {
+    return this.story.stage === 'parents' && this.story.children.length < MAX_CHILDREN;
+  }
+
+  /** Gone, as if they never came: a puff of sparkles and no trace — not even a memory. */
+  eraseChild(kid: Baby): void {
+    const w = this.w;
+    const at = kid.where();
+    if (at) {
+      w.effect('swirl', at.x, at.y - w.px(kid.age === 'infant' ? 6 : 18), 0.9);
+      w.effect('sparkle', at.x, at.y - w.px(kid.age === 'infant' ? 10 : 24), 1.2);
+    }
+    const holder = kid.holder;
+    kid.clear();
+    void this.save(removeChild(this.story, kid.id));
+    if (holder && holder.mode === 'free' && !this.kids.some((k) => k.holder === holder && k.age === 'infant')) holder.animator.play('idle', { force: true });
+    w.renderer.dirty = true;
+    w.kick();
   }
 
   setCustody(custody: Custody): void {
@@ -508,15 +575,15 @@ export class StoryDirector {
   }
 
   /** To grandma's / to camp / moving out: the child says bye and walks off the screen. */
-  sendChildAway(): void {
-    if (this.babyAge === 'none' || this.story.childAway || this.baby.leaving) return;
+  sendChildAway(kid: Baby): void {
+    if (!kid.child || kid.child.away || kid.leaving) return;
     this.missAt = this.w.time + 240 + this.w.rnd() * 200;
-    this.baby.leave(() => void this.save({ childAway: true }));
+    kid.leave(() => void this.save(setAway(this.story, kid.id, true)));
   }
 
-  bringChildHome(): void {
-    if (this.babyAge === 'none' || !this.story.childAway) return;
-    void this.save({ childAway: false }).then(() => this.baby.arrive());
+  bringChildHome(kid: Baby): void {
+    if (!kid.child?.away) return;
+    void this.save(setAway(this.story, kid.id, false)).then(() => kid.arrive());
   }
 
   /** Now and then: they miss the child that's away, or (divorced) each other. */
@@ -526,17 +593,19 @@ export class StoryDirector {
     const r = this.roles();
     if (!r) return;
     const who = w.rnd() < 0.5 ? r.groom : r.bride;
-    const n = this.childName;
-    const girl = this.story.babyKind === 'girl';
-    if (this.story.childAway) {
+    const awayKid = this.kids.find((k) => k.child?.away);
+    const n = awayKid?.name ?? '';
+    const girl = !!awayKid?.girl;
+    if (awayKid) {
       who.animator.play('sadIdle', { force: true });
       w.say(who, pick({ en: [`I miss ${n} 🥺`, `It's so quiet without ${n}…`], eg: [girl ? `${n} وحشتني 🥺` : `${n} وحشني 🥺`, `البيت فاضي من غير ${n}…`] }, w.rnd));
     } else if (this.apart) {
       const other = who === r.groom ? r.bride : r.groom;
       who.faceTowards(other);
       w.say(who, pick({ en: ["I'm fine. Totally fine. 🙂", '…do you ever think about us? 🥺', 'Not looking at you. 😤'], eg: ['أنا كويس. كويس خالص 🙂', '…بتفكر فينا ساعات؟ 🥺', 'مش باصص لك على فكرة 😤'] }, w.rnd));
-      if (this.babyAge !== 'none' && this.babyAge !== 'infant' && w.rnd() < 0.5) {
-        window.setTimeout(() => this.baby.say(L('Why don’t you live together anymore? 🥺', 'إنتو مش عايشين مع بعض ليه؟ 🥺')), 2600);
+      const big = this.kidsHome.find((k) => k.age !== 'infant');
+      if (big && w.rnd() < 0.5) {
+        window.setTimeout(() => big.say(L('Why don’t you live together anymore? 🥺', 'إنتو مش عايشين مع بعض ليه؟ 🥺')), 2600);
       }
     }
     w.kick();
@@ -545,7 +614,7 @@ export class StoryDirector {
   /** Divorce (or calling off the engagement): words, a slammed door, and each to their side. */
   private breakup(): ActivityDef {
     const engaged = this.story.stage === 'engaged';
-    const hasChild = this.babyAge !== 'none';
+    const hasChild = this.story.children.length > 0;
     let apart: [number, number] = [0, 0];
     return {
       id: 'story', label: engaged ? 'Calling it off' : 'The divorce', emoji: '💔', cooldown: 0, description: 'It ends — for now.',
@@ -600,14 +669,15 @@ export class StoryDirector {
   private async askCustody(): Promise<void> {
     const r = this.roles();
     if (!r) return;
-    const n = this.childName;
-    const custody = await this.askChoice(r.bride, L(`Who does ${n} live with? 🥺`, `${n} هيعيش مع مين؟ 🥺`), [
+    const n = this.childrenName;
+    const many = this.kids.length > 1;
+    const custody = await this.askChoice(r.bride, many ? L('Who do the kids live with? 🥺', 'العيال هيعيشوا مع مين؟ 🥺') : L(`Who does ${n} live with? 🥺`, `${n} هيعيش مع مين؟ 🥺`), [
       { label: L('With mum 👩', 'مع ماما 👩'), value: 'mum' },
       { label: L('With dad 👨', 'مع بابا 👨'), value: 'dad' },
       { label: L('A week each 🔁', 'أسبوع هنا وأسبوع هنا 🔁'), value: 'both' },
     ]);
     if (custody === 'mum' || custody === 'dad' || custody === 'both') this.setCustody(custody);
-    this.baby.say(L('🥺', '🥺'));
+    for (const k of this.kidsHome) k.say(L('🥺', '🥺'));
   }
 
   /** They miss each other: a talk, a ring again, a hug. */
@@ -635,12 +705,11 @@ export class StoryDirector {
           c.stage.say(c.partner, L('Yes! ❤️', 'أيوه! ❤️'));
           c.stage.effect('love', (c.initiator.x + c.partner.x) / 2, c.partner.y - c.stage.px(40), 3);
           c.stage.screen?.('love', 5);
-          void this.save({ ...reunite(this.story), childAway: this.story.childAway });
+          void this.save(reunite(this.story));
         }),
         play('hug', 'hug', 3.5),
         this.custom('kid', () => {
-          if (this.babyAge === 'none' || this.story.childAway) return;
-          this.baby.say(this.babyAge === 'infant' ? L('Goo! 🥳', 'جوو! 🥳') : L('Mum and dad are back together!! 🥳', 'ماما وبابا رجعوا لبعض!! 🥳'));
+          for (const k of this.kidsHome) k.say(k.age === 'infant' ? L('Goo! 🥳', 'جوو! 🥳') : L('Mum and dad are back together!! 🥳', 'ماما وبابا رجعوا لبعض!! 🥳'));
         }),
         wait(1.5),
       ],
@@ -650,7 +719,8 @@ export class StoryDirector {
   /** The settings page: start over. */
   reset(): void {
     this.special.clear();
-    this.baby.clear();
+    for (const k of this.kids) k.clear();
+    this.suitors.cancel();
   }
 
   /** Babies, bundles and toddlers are drawn by the baby module. */
